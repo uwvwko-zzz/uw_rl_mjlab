@@ -1,0 +1,19 @@
+{
+  "html_bytes": 10880,
+  "jpeg_bytes": 66479,
+  "panel_state": {
+    "linear_x": 0.5,
+    "linear_y": 0.5,
+    "yaw": 1.0,
+    "height": 0.45,
+    "kp": 80.0,
+    "kd": 2.0,
+    "torque_limit": 175.38,
+    "motor_strength": 1.0,
+    "motor_delay_ms": 0.0,
+    "mass_scale": 1.0,
+    "payload_mass": 0.0,
+    "friction_scale": 1.0,
+    "gravity_z": -9.81
+  }
+}

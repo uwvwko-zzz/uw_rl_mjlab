@@ -1,0 +1,171 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mujoco model="tpout">
+  <compiler angle="radian" meshdir="../meshes" autolimits="true" />
+  <asset>
+    <mesh name="base_link_visual_0" file="base_link.obj" />
+    <mesh name="FL_hip_Link_visual_0" file="FL_hip_Link.obj" />
+    <mesh name="FL_thigh_Link_visual_0" file="FL_thigh_Link.obj" />
+    <mesh name="FL_calf_Link_visual_0" file="FL_calf_Link.obj" />
+    <mesh name="FL_foot_Link_visual_0" file="FL_foot_Link.obj" />
+    <mesh name="FR_hip_Link_visual_0" file="FR_hip_Link.obj" />
+    <mesh name="FR_thigh_Link_visual_0" file="FR_thigh_Link.obj" />
+    <mesh name="FR_calf_Link_visual_0" file="FR_calf_Link.obj" />
+    <mesh name="FR_foot_Link_visual_0" file="FR_foot_Link.obj" />
+    <mesh name="RL_hip_Link_visual_0" file="RL_hip_Link.obj" />
+    <mesh name="RL_thigh_Link_visual_0" file="RL_thigh_Link.obj" />
+    <mesh name="RL_calf_Link_visual_0" file="RL_calf_Link.obj" />
+    <mesh name="RL_foot_Link_visual_0" file="RL_foot_Link.obj" />
+    <mesh name="RR_hip_Link_visual_0" file="RR_hip_Link.obj" />
+    <mesh name="RR_thigh_Link_visual_0" file="RR_thigh_Link.obj" />
+    <mesh name="RR_calf_Link_visual_0" file="RR_calf_Link.obj" />
+    <mesh name="RR_foot_Link_visual_0" file="RR_foot_Link.obj" />
+  </asset>
+  <worldbody>
+    <body name="base_link">
+      <freejoint name="floating_base_joint" />
+      <inertial mass="9.29279472" fullinertia="0.07511084 0.42237833 0.46177447 -0.00000791 0.00002102 0.00001350" pos="0.00752219734218879 -0.000501498023596642 -0.0149187034513083" />
+      <geom name="base_link_0_visual" density="0" group="2" contype="0" conaffinity="0" type="mesh" mesh="base_link_visual_0" pos="0 0 0" quat="1.0 0.0 0.0 0.0" />
+      <geom name="base_link_0_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.03448750055 0.1359999979 0.0937477181" pos="-0.2484875005 -0.0000000522 -0.0147758871" quat="1.0 0.0 0.0 0.0" />
+      <geom name="base_link_1_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.216 0.1064435596 0.09024771845" pos="0.0000000000 -0.0007868931 -0.0147758871" quat="1.0 0.0 0.0 0.0" />
+      <geom name="base_link_2_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.03448750055 0.1359999979 0.0937477181" pos="0.2484875005 -0.0000000522 -0.0147758871" quat="1.0 0.0 0.0 0.0" />
+      <body name="FL_hip_Link" pos="0.283174999892724 0.0849999503575756 -0.0147758858349234" quat="1.0 0.0 0.0 0.0">
+        <joint name="FL_hip_joint" type="hinge" axis="-1 0 0" range="-0.4904375198104066 0.4904375198104066" />
+        <inertial mass="0.17249660" fullinertia="0.00014379 0.00015185 0.00020181 -0.00007487 0.00000037 -0.00000016" pos="0.022138821821912 0.024519280213125 -0.000312279115527706" />
+        <geom name="FL_hip_Link_0_visual" density="0" group="2" contype="0" conaffinity="0" type="mesh" mesh="FL_hip_Link_visual_0" pos="0 0 0" quat="1.0 0.0 0.0 0.0" />
+        <geom name="FL_hip_Link_0_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0335000000 0.0112" pos="-0.0022000000 0.0000000000 0.0000000000" quat="0.7071067811847432 0.0 0.7071067811883519 0.0" />
+        <geom name="FL_hip_Link_1_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0335000000 0.0172" pos="0.0470000000 0.0412000000 0.0000000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+        <geom name="FL_hip_Link_2_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.03805967915 0.02265302695 0.0334999988" pos="0.0179698108 0.0071957515 0.0000000000" quat="0.7469856140675418 0.0 0.0 0.664840200631804" />
+        <body name="FL_thigh_Link" pos="0.047 0.1066 0" quat="1.0 0.0 0.0 0.0">
+          <joint name="FL_thigh_joint" type="hinge" axis="0 -1.0 0" range="-3.141592653589793 3.141592653589793" />
+          <inertial mass="1.60726010" fullinertia="0.01207686 0.01228328 0.00112994 -0.00000167 0.00000163 0.00090535" pos="-0.000256160219594959 -0.0154830311203588 -0.0863077819492848" />
+          <geom name="FL_thigh_Link_0_visual" density="0" group="2" contype="0" conaffinity="0" type="mesh" mesh="FL_thigh_Link_visual_0" pos="0 0 0" quat="1.0 0.0 0.0 0.0" />
+          <geom name="FL_thigh_Link_0_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0475000000 0.0365500011" pos="0.0000000000 -0.0248500006 0.0000000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+          <geom name="FL_thigh_Link_1_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0335000000 0.01917777615" pos="0.0000000000 -0.0111777778 -0.2800000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+          <geom name="FL_thigh_Link_2_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.0389733488 0.021127902 0.0625356285" pos="-0.0007346824 -0.0092820635 -0.0894633215" quat="1.0 0.0 0.0 0.0" />
+          <geom name="FL_thigh_Link_3_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.0268791861 0.0211487404 0.0537800686" pos="0.0002655066 -0.0092928664 -0.2017964654" quat="1.0 0.0 0.0 0.0" />
+          <body name="FL_calf_Link" pos="0 0.0562 -0.28" quat="1.0 0.0 0.0 0.0">
+            <joint name="FL_calf_joint" type="hinge" axis="0 1.0 0" range="-3.141592653589793 3.141592653589793" />
+            <inertial mass="2.46747021" fullinertia="0.04507312 0.04524447 0.00228247 -0.00000033 -0.00000794 0.00453196" pos="0.000100681579521589 -0.0113597486337418 -0.125101967898035" />
+            <geom name="FL_calf_Link_0_visual" density="0" group="2" contype="0" conaffinity="0" type="mesh" mesh="FL_calf_Link_visual_0" pos="0 0 0" quat="1.0 0.0 0.0 0.0" />
+            <geom name="FL_calf_Link_0_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0475000000 0.0365500006" pos="0.0000000000 -0.0248500011 0.0000000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+            <geom name="FL_calf_Link_1_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0475000000 0.03260000125" pos="0.0000000000 0.0018000016 -0.2800000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+            <geom name="FL_calf_Link_2_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.046957854 0.02102030565 0.06076816965" pos="-0.0000416469 -0.0097976276 -0.0712166433" quat="1.0 0.0 0.0 0.0" />
+            <geom name="FL_calf_Link_3_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.0361383444 0.02101871495 0.0504976356" pos="-0.0003812257 -0.0097968639 -0.1784978043" quat="1.0 0.0 0.0 0.0" />
+            <geom name="FL_calf_Link_4_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.04237975165 0.0201542129 0.01647881455" pos="0.0000366103 -0.0097189420 -0.2415068695" quat="1.0 0.0 0.0 0.0" />
+            <body name="FL_foot_Link" pos="0 0.0552 -0.28" quat="1.0 0.0 0.0 0.0">
+              <joint name="FL_foot_joint" type="hinge" axis="0 -1.0 0" limited="false" />
+              <inertial mass="0.45888365" fullinertia="0.00154127 0.00291742 0.00154146 0 -0.00000003 0" pos="1.05610179179649E-06 -0.0155567118878132 1.70332267024342E-06" />
+              <geom name="FL_foot_Link_0_visual" density="0" group="2" contype="0" conaffinity="0" type="mesh" mesh="FL_foot_Link_visual_0" pos="0 0 0" quat="1.0 0.0 0.0 0.0" />
+              <geom name="FL_foot_Link_0_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0988581266 0.02329900495" pos="0.0000000000 -0.0159708997 0.0000000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="FR_hip_Link" pos="0.28317 -0.085 -0.014776" quat="1.0 0.0 0.0 0.0">
+        <joint name="FR_hip_joint" type="hinge" axis="-1 0 0" range="-0.4904375198104066 0.4904375198104066" />
+        <inertial mass="0.17249660" fullinertia="0.00014379 0.00015185 0.00020181 0.00007487 0.00000037 0.00000016" pos="0.022138824164571 -0.0245192854673105 0.000312275726766254" />
+        <geom name="FR_hip_Link_0_visual" density="0" group="2" contype="0" conaffinity="0" type="mesh" mesh="FR_hip_Link_visual_0" pos="0 0 0" quat="1.0 0.0 0.0 0.0" />
+        <geom name="FR_hip_Link_0_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0335000000 0.0112" pos="-0.0022000000 0.0000000000 0.0000000000" quat="0.7071067811847432 0.0 0.7071067811883519 0.0" />
+        <geom name="FR_hip_Link_1_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0335000000 0.0172" pos="0.0470000000 -0.0412000000 0.0000000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+        <geom name="FR_hip_Link_2_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.03805967915 0.0226530268 0.0334999988" pos="0.0179698105 -0.0071957515 0.0000000000" quat="0.6648401935316285 0.0 0.0 0.7469856203869166" />
+        <body name="FR_thigh_Link" pos="0.047 -0.1066 0" quat="1.0 0.0 0.0 0.0">
+          <joint name="FR_thigh_joint" type="hinge" axis="0 1.0 0" range="-3.141592653589793 3.141592653589793" />
+          <inertial mass="1.60726010" fullinertia="0.01207686 0.01228328 0.00112994 0.00000167 0.00000163 -0.00090535" pos="0.000256165918205764 0.0154830235154016 -0.0863078369122061" />
+          <geom name="FR_thigh_Link_0_visual" density="0" group="2" contype="0" conaffinity="0" type="mesh" mesh="FR_thigh_Link_visual_0" pos="0 0 0" quat="1.0 0.0 0.0 0.0" />
+          <geom name="FR_thigh_Link_0_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0475000000 0.0365500011" pos="0.0000000000 0.0248500006 0.0000000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+          <geom name="FR_thigh_Link_1_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0335000000 0.01917777615" pos="0.0000000000 0.0111777778 -0.2800000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+          <geom name="FR_thigh_Link_2_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.03902226755 0.02112721915 0.06290483455" pos="0.0008266335 0.0092827464 -0.0890941155" quat="1.0 0.0 0.0 0.0" />
+          <geom name="FR_thigh_Link_3_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.02688448345 0.02115164245 0.05430912175" pos="-0.0002602092 0.0092957684 -0.2023127197" quat="1.0 0.0 0.0 0.0" />
+          <body name="FR_calf_Link" pos="0 -0.0562 -0.28" quat="1.0 0.0 0.0 0.0">
+            <joint name="FR_calf_joint" type="hinge" axis="0 -1.0 0" range="-3.141592653589793 3.141592653589793" />
+            <inertial mass="2.46747021" fullinertia="0.04507312 0.04524447 0.00228247 0.00000033 -0.00000794 -0.00453196" pos="-0.000100661719831807 0.0113597665684589 -0.125101930374632" />
+            <geom name="FR_calf_Link_0_visual" density="0" group="2" contype="0" conaffinity="0" type="mesh" mesh="FR_calf_Link_visual_0" pos="0 0 0" quat="1.0 0.0 0.0 0.0" />
+            <geom name="FR_calf_Link_0_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0475000000 0.0365500006" pos="0.0000000000 0.0248500011 0.0000000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+            <geom name="FR_calf_Link_1_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0475000000 0.03260000125" pos="0.0000000000 -0.0018000016 -0.2800000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+            <geom name="FR_calf_Link_2_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.046957854 0.02102030565 0.06076816965" pos="0.0000416469 0.0097976276 -0.0712166433" quat="1.0 0.0 0.0 0.0" />
+            <geom name="FR_calf_Link_3_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.0361383444 0.02101871495 0.0504976356" pos="0.0003812257 0.0097968639 -0.1784978043" quat="1.0 0.0 0.0 0.0" />
+            <geom name="FR_calf_Link_4_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.04237975165 0.0201542129 0.01647881455" pos="-0.0000366103 0.0097189420 -0.2415068695" quat="1.0 0.0 0.0 0.0" />
+            <body name="FR_foot_Link" pos="0 -0.0552 -0.28" quat="1.0 0.0 0.0 0.0">
+              <joint name="FR_foot_joint" type="hinge" axis="0 1.0 0" limited="false" />
+              <inertial mass="0.45888365" fullinertia="0.00154131 0.00291742 0.00154145 0 -0.00000001 0" pos="-1.05625145796484E-06 0.0155567123138987 1.70594837911597E-06" />
+              <geom name="FR_foot_Link_0_visual" density="0" group="2" contype="0" conaffinity="0" type="mesh" mesh="FR_foot_Link_visual_0" pos="0 0 0" quat="1.0 0.0 0.0 0.0" />
+              <geom name="FR_foot_Link_0_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0988581266 0.0232990052" pos="0.0000000000 0.0159708995 0.0000000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="RL_hip_Link" pos="-0.283175000107277 0.084999949642796 -0.0147758858349234" quat="1.0 0.0 0.0 0.0">
+        <joint name="RL_hip_joint" type="hinge" axis="1 0 0" range="-0.4904375198104066 0.4904375198104066" />
+        <inertial mass="0.17249660" fullinertia="0.00014379 0.00015185 0.00020181 0.00007487 0.00000037 0.00000016" pos="-0.02213773630447 0.0245190424312861 -0.000312364322352892" />
+        <geom name="RL_hip_Link_0_visual" density="0" group="2" contype="0" conaffinity="0" type="mesh" mesh="RL_hip_Link_visual_0" pos="0 0 0" quat="1.0 0.0 0.0 0.0" />
+        <geom name="RL_hip_Link_0_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0335000000 0.0112" pos="0.0022000000 0.0000000000 0.0000000000" quat="0.7071067811847432 0.0 0.7071067811883519 0.0" />
+        <geom name="RL_hip_Link_1_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0335000000 0.0172" pos="-0.0470000000 0.0412000000 0.0000000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+        <geom name="RL_hip_Link_2_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.0380433601 0.02276603135 0.0334999988" pos="-0.0177542784 0.0071113890 0.0000000000" quat="0.660945271903153 0.0 0.0 0.7504341060671931" />
+        <body name="RL_thigh_Link" pos="-0.047 0.1066 0" quat="1.0 0.0 0.0 0.0">
+          <joint name="RL_thigh_joint" type="hinge" axis="0 -1.0 0" range="-3.141592653589793 3.141592653589793" />
+          <inertial mass="1.60726010" fullinertia="0.01207686 0.01228328 0.00112994 -0.00000167 0.00000163 0.00090535" pos="0.000255793352277822 -0.0154831755604661 -0.0863033382509518" />
+          <geom name="RL_thigh_Link_0_visual" density="0" group="2" contype="0" conaffinity="0" type="mesh" mesh="RL_thigh_Link_visual_0" pos="0 0 0" quat="1.0 0.0 0.0 0.0" />
+          <geom name="RL_thigh_Link_0_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0475000000 0.0365500011" pos="0.0000000000 -0.0248500006 0.0000000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+          <geom name="RL_thigh_Link_1_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0335000000 0.01917777635" pos="0.0000000000 -0.0111777775 -0.2800000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+          <geom name="RL_thigh_Link_2_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.03899255505 0.02112721915 0.06253567835" pos="0.0007154761 -0.0092827464 -0.0894633713" quat="1.0 0.0 0.0 0.0" />
+          <geom name="RL_thigh_Link_3_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.02687623015 0.02114736925 0.05376699365" pos="-0.0002684625 -0.0092914952 -0.2018095404" quat="1.0 0.0 0.0 0.0" />
+          <body name="RL_calf_Link" pos="0 0.0562 -0.28" quat="1.0 0.0 0.0 0.0">
+            <joint name="RL_calf_joint" type="hinge" axis="0 1.0 0" range="-3.141592653589793 3.141592653589793" />
+            <inertial mass="2.46747021" fullinertia="0.04507312 0.04524447 0.00228247 -0.00000033 -0.00000794 0.00453196" pos="-0.000102395059866187 -0.0113597886614517 -0.125103376267394" />
+            <geom name="RL_calf_Link_0_visual" density="0" group="2" contype="0" conaffinity="0" type="mesh" mesh="RL_calf_Link_visual_0" pos="0 0 0" quat="1.0 0.0 0.0 0.0" />
+            <geom name="RL_calf_Link_0_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0475000000 0.0365500011" pos="0.0000000000 -0.0248500006 0.0000000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+            <geom name="RL_calf_Link_1_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0475000000 0.03260000125" pos="0.0000000000 0.0018000016 -0.2800000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+            <geom name="RL_calf_Link_2_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.046957854 0.0210203061 0.06076816965" pos="0.0000416469 -0.0097976271 -0.0712166433" quat="1.0 0.0 0.0 0.0" />
+            <geom name="RL_calf_Link_3_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.0361383444 0.0210187154 0.050492029" pos="0.0003812257 -0.0097968634 -0.1784974612" quat="1.0 0.0 0.0 0.0" />
+            <geom name="RL_calf_Link_4_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.04237975165 0.02015421335 0.01621016565" pos="-0.0000366103 -0.0097189415 -0.2412107809" quat="1.0 0.0 0.0 0.0" />
+            <body name="RL_foot_Link" pos="0 0.0552 -0.28" quat="1.0 0.0 0.0 0.0">
+              <joint name="RL_foot_joint" type="hinge" axis="0 -1.0 0" limited="false" />
+              <inertial mass="0.45888365" fullinertia="0.00154127 0.00291742 0.00154146 0 -0.00000003 0" pos="-1.24259445770381E-06 -0.0155565308969457 1.37575803349499E-06" />
+              <geom name="RL_foot_Link_0_visual" density="0" group="2" contype="0" conaffinity="0" type="mesh" mesh="RL_foot_Link_visual_0" pos="0 0 0" quat="1.0 0.0 0.0 0.0" />
+              <geom name="RL_foot_Link_0_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0988581266 0.0232990052" pos="0.0000000000 -0.0159708995 0.0000000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="RR_hip_Link" pos="-0.283174999892723 -0.085000050357204 -0.0147758858326299" quat="1.0 0.0 0.0 0.0">
+        <joint name="RR_hip_joint" type="hinge" axis="1 0 0" range="-0.4904375198104066 0.4904375198104066" />
+        <inertial mass="0.17249660" fullinertia="0.00014379 0.00015185 0.00020181 -0.00007487 -0.00000037 0.00000016" pos="-0.0221388195840645 -0.0245192828308603 -0.000312273117828289" />
+        <geom name="RR_hip_Link_0_visual" density="0" group="2" contype="0" conaffinity="0" type="mesh" mesh="RR_hip_Link_visual_0" pos="0 0 0" quat="1.0 0.0 0.0 0.0" />
+        <geom name="RR_hip_Link_0_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0335000000 0.0112" pos="0.0022000000 0.0000000000 0.0000000000" quat="0.7071067811847432 0.0 0.7071067811883519 0.0" />
+        <geom name="RR_hip_Link_1_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0335000000 0.0172" pos="-0.0470000000 -0.0412000000 0.0000000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+        <geom name="RR_hip_Link_2_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.03805967915 0.02265302695 0.0334999988" pos="-0.0179698108 -0.0071957515 0.0000000000" quat="0.7469856140675418 0.0 0.0 0.664840200631804" />
+        <body name="RR_thigh_Link" pos="-0.047 -0.1066 0" quat="1.0 0.0 0.0 0.0">
+          <joint name="RR_thigh_joint" type="hinge" axis="0 1.0 0" range="-3.141592653589793 3.141592653589793" />
+          <inertial mass="1.60726010" fullinertia="0.01207686 0.01228328 0.00112994 -0.00000167 -0.00000163 -0.00090535" pos="0.000256165965903138 0.0154830268490579 -0.0863077894892868" />
+          <geom name="RR_thigh_Link_0_visual" density="0" group="2" contype="0" conaffinity="0" type="mesh" mesh="RR_thigh_Link_visual_0" pos="0 0 0" quat="1.0 0.0 0.0 0.0" />
+          <geom name="RR_thigh_Link_0_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0475000000 0.0365500011" pos="0.0000000000 0.0248500006 0.0000000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+          <geom name="RR_thigh_Link_1_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0335000000 0.01917777615" pos="0.0000000000 0.0111777778 -0.2800000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+          <geom name="RR_thigh_Link_2_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.03902226755 0.02112721915 0.06290483455" pos="0.0008266335 0.0092827464 -0.0890941155" quat="1.0 0.0 0.0 0.0" />
+          <geom name="RR_thigh_Link_3_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.02688448345 0.02115164245 0.05430912175" pos="-0.0002602092 0.0092957684 -0.2023127197" quat="1.0 0.0 0.0 0.0" />
+          <body name="RR_calf_Link" pos="0 -0.0562 -0.28" quat="1.0 0.0 0.0 0.0">
+            <joint name="RR_calf_joint" type="hinge" axis="0 -1.0 0" range="-3.141592653589793 3.141592653589793" />
+            <inertial mass="2.46747021" fullinertia="0.04507312 0.04524447 0.00228247 -0.00000033 0.00000794 -0.00453196" pos="-0.00010066889940219 0.0113597567042066 -0.125101987834866" />
+            <geom name="RR_calf_Link_0_visual" density="0" group="2" contype="0" conaffinity="0" type="mesh" mesh="RR_calf_Link_visual_0" pos="0 0 0" quat="1.0 0.0 0.0 0.0" />
+            <geom name="RR_calf_Link_0_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0475000000 0.0365500006" pos="0.0000000000 0.0248500011 0.0000000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+            <geom name="RR_calf_Link_1_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0475000000 0.03260000125" pos="0.0000000000 -0.0018000016 -0.2800000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+            <geom name="RR_calf_Link_2_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.046957854 0.02102030565 0.0607688454" pos="0.0000416469 0.0097976276 -0.0712173191" quat="1.0 0.0 0.0 0.0" />
+            <geom name="RR_calf_Link_3_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.0361383444 0.02101871495 0.0504979368" pos="0.0003812257 0.0097968639 -0.1784996568" quat="1.0 0.0 0.0 0.0" />
+            <geom name="RR_calf_Link_4_collision" density="0" group="3" contype="1" conaffinity="0" type="box" size="0.04237975165 0.0201856051 0.0161718134" pos="-0.0000366103 0.0096875498 -0.2411755150" quat="1.0 0.0 0.0 0.0" />
+            <body name="RR_foot_Link" pos="0 -0.0552 -0.28" quat="1.0 0.0 0.0 0.0">
+              <joint name="RR_foot_joint" type="hinge" axis="0 1.0 0" limited="false" />
+              <inertial mass="0.45888365" fullinertia="0.00154127 0.00291742 0.00154146 0 0.00000003 0" pos="-1.05719766092804E-06 0.0155567111655934 1.70944214405999E-06" />
+              <geom name="RR_foot_Link_0_visual" density="0" group="2" contype="0" conaffinity="0" type="mesh" mesh="RR_foot_Link_visual_0" pos="0 0 0" quat="1.0 0.0 0.0 0.0" />
+              <geom name="RR_foot_Link_0_collision" density="0" group="3" contype="1" conaffinity="0" type="cylinder" size="0.0988581266 0.0232990052" pos="0.0000000000 0.0159708995 0.0000000000" quat="0.7071067811847432 0.7071067811883519 0.0 0.0" />
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <velocity name="FL_foot_joint" joint="FL_foot_joint" kv="1.5" forcelimited="true" forcerange="-28.68 28.68" />
+    <velocity name="FR_foot_joint" joint="FR_foot_joint" kv="1.5" forcelimited="true" forcerange="-28.68 28.68" />
+    <velocity name="RL_foot_joint" joint="RL_foot_joint" kv="1.5" forcelimited="true" forcerange="-28.68 28.68" />
+    <velocity name="RR_foot_joint" joint="RR_foot_joint" kv="1.5" forcelimited="true" forcerange="-28.68 28.68" />
+  </actuator>
+</mujoco>

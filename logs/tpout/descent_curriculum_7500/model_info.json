@@ -1,0 +1,10 @@
+{
+  "iteration": 7500,
+  "task": "TPOUT-Descent-Curriculum-Blind",
+  "num_envs": 4096,
+  "source_run": "/home/z/tpout-stairs-20261015/logs/rsl_rl/tpout_descent_curriculum_velocity/2026-10-16_23-08-54_descent_curriculum_from_zero",
+  "source_policy": "/home/z/tpout-stairs-20261015/run_logs/descent_curriculum_regression/policies/descent_curriculum_7500.onnx",
+  "sha256": "4e0989d77667f33d8a0f7c0cc77ccc2f87f0d129ea2ce282ebe3a1e13d2cb246",
+  "bytes": 1235155,
+  "prepared_at": "2026-10-17T11:14:50.290128+08:00"
+}

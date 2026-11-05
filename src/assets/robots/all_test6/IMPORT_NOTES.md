@@ -1,0 +1,4 @@
+Imported from /home/uwvwko/桌面/all_test6/humanoid. 29 actuated joints; mass 44.787658 kg.
+Left knee inertia cyclically permuted (x,y,z) <- (z,x,y), including off-diagonal entries. Original: {'ixx': '0.0214957', 'ixy': '-0.0015257', 'ixz': '0.0000775', 'iyy': '0.0025818', 'iyz': '0.0012835', 'izz': '0.0210342'}; corrected: {'ixx': '0.0210342', 'ixy': '0.0000775', 'ixz': '0.0012835', 'iyy': '0.0214957', 'iyz': '-0.0015257', 'izz': '0.0025818'}.
+This is a frame-order inference from the right shin and mesh geometry, not a CAD mass-property remeasurement. Mass and COM unchanged. Original URDF is retained in the source directory.
+PD gains/armature are simulation starting values, not identified hardware parameters. Visual and convex mesh collision geometry retain source transforms. Inspect foot contacts before hardware use.

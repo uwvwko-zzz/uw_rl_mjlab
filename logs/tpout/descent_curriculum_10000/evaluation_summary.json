@@ -1,0 +1,92 @@
+{
+  "iteration": 10000,
+  "groups": {
+    "down": {
+      "trials": 96,
+      "passed": 73,
+      "fell": 11,
+      "errors": 0
+    },
+    "forward": {
+      "trials": 18,
+      "passed": 12,
+      "fell": 0,
+      "errors": 0
+    },
+    "lateral": {
+      "trials": 18,
+      "passed": 18,
+      "fell": 0,
+      "errors": 0
+    },
+    "lateral_native": {
+      "trials": 6,
+      "passed": 6,
+      "fell": 0,
+      "errors": 0
+    },
+    "mixed": {
+      "trials": 6,
+      "passed": 6,
+      "fell": 0,
+      "errors": 0
+    },
+    "obstacle": {
+      "trials": 24,
+      "passed": 6,
+      "fell": 5,
+      "errors": 0
+    },
+    "park": {
+      "trials": 3,
+      "passed": 0,
+      "fell": 0,
+      "errors": 0
+    },
+    "recovery": {
+      "trials": 12,
+      "passed": 12,
+      "fell": 0,
+      "errors": 0
+    },
+    "rough": {
+      "trials": 12,
+      "passed": 8,
+      "fell": 0,
+      "errors": 0
+    },
+    "slope": {
+      "trials": 54,
+      "passed": 48,
+      "fell": 0,
+      "errors": 0
+    },
+    "terrain_stop": {
+      "trials": 24,
+      "passed": 18,
+      "fell": 0,
+      "errors": 0
+    },
+    "transition": {
+      "trials": 15,
+      "passed": 12,
+      "fell": 0,
+      "errors": 0
+    },
+    "turn": {
+      "trials": 12,
+      "passed": 12,
+      "fell": 0,
+      "errors": 0
+    },
+    "up": {
+      "trials": 96,
+      "passed": 60,
+      "fell": 8,
+      "errors": 0
+    }
+  },
+  "side_up_5cm_passed": 0,
+  "side_up_5cm_trials": 6,
+  "evaluation_warning": "No successful 5 cm lateral ascent in six fixed trials; training continues."
+}
