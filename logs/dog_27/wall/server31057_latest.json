@@ -1,0 +1,32 @@
+{
+  "pid": 527,
+  "task": "Dog27-High-Wall",
+  "num_envs": 8192,
+  "max_iterations": 9601,
+  "target_iteration": 10001,
+  "resume": true,
+  "resume_checkpoint": "/root/uw_rl_mjlab/logs/rsl_rl/dog27_high_wall/2026-11-17_15-46-24_high_wall_blind265_8192_from0_20261117_154614/model_400.pt",
+  "resume_iteration": 400,
+  "run_name": "high_wall_blind265_log_recovery_resume400_20261117_155813",
+  "log": "/root/uw_rl_mjlab/run_logs/high_wall_blind265_log_recovery_resume400_20261117_155813.log",
+  "command": [
+    "/root/envs/mjlab16/bin/python",
+    "-u",
+    "scripts/train.py",
+    "Dog27-High-Wall",
+    "--env.scene.num-envs",
+    "8192",
+    "--agent.resume",
+    "True",
+    "--agent.load-run",
+    "2026\\-11\\-17_15\\-46\\-24_high_wall_blind265_8192_from0_20261117_154614$",
+    "--agent.load-checkpoint",
+    "model_400\\.pt$",
+    "--agent.max-iterations",
+    "9601",
+    "--agent.run-name",
+    "high_wall_blind265_log_recovery_resume400_20261117_155813"
+  ],
+  "revision": "high_wall_blind265_v1",
+  "experiment": "dog27_high_wall"
+}

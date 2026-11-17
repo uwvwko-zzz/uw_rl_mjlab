@@ -9,10 +9,12 @@ from __future__ import annotations
 import argparse
 from collections import deque
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 import math
 import os
+import errno
+import socket
 from pathlib import Path
 import sys
 import time
@@ -39,7 +41,7 @@ PHYSICS_DT, POLICY_DT, HISTORY = 0.005, 0.02, 5
 MAPS = (
   "rc26_track", "race_track", "stairs", "cross_stairs", "cross_slope",
   "google_barkour", "gap_jump", "hurdles", "suspended_steps",
-  "perlin_rough", "dynamic_obstacles", "all_terrain",
+  "perlin_rough", "dynamic_obstacles", "all_terrain", "rc27_obstacle",
 )
 SPAWNS = {name: (0., 0., 0.50, 0.) for name in ("flat", *MAPS)}
 SPAWNS["rc26_track"] = (3.7, -9., 0.50, math.pi / 2)
@@ -61,7 +63,7 @@ class RobotProfile:
   kp: np.ndarray
   kd: np.ndarray
   effort: np.ndarray
-  leg_scale: float
+  leg_scale: float | np.ndarray
   wheel_scale: np.ndarray
   spawn_height: float
 
@@ -85,6 +87,28 @@ def robot_profile(name="dog27"):
       np.full(12, 80.), np.full(12, 2.),
       np.array([60. if "thigh" in n else 17. for n in action_legs]), .35,
       np.array([-30. if n.startswith(("FL", "RL")) else 30. for n in action_wheels]), .5)
+
+
+def narrow_robot_profile(profile=None):
+  """Shared 265-input narrow-stance control contract for standalone and RC27."""
+  profile = profile or robot_profile()
+  default_q = profile.default_q.copy()
+  default_q[::3] = (-.12, .12, .12, -.12)
+  defaults = dict(zip(profile.leg_joints, default_q))
+  return replace(profile, default_q=default_q,
+      action_default_q=np.array([defaults[n] for n in profile.action_leg_joints]),
+      leg_scale=np.array([.08 if '_hip_' in n else .35 for n in profile.action_leg_joints]))
+
+
+def no_phase_robot_profile(meta, profile=None):
+  """Select ordinary or narrow stance from exported reference pose metadata."""
+  profile = profile or robot_profile()
+  names = meta.get('joint_names', '').split(',')
+  defaults = dict(zip(names, np.fromstring(meta.get('default_joint_pos', ''), sep=',')))
+  if np.allclose([defaults.get(n, np.nan) for n in profile.leg_joints],
+                 profile.default_q, atol=.00051):
+    return profile
+  return narrow_robot_profile(profile)
 
 
 def dc_clip(torque, speed, peak, velocity_limit, force_limit):
@@ -135,8 +159,10 @@ class ActorObservation:
     "wheel_vel", "action",
   )
 
-  def __init__(self, profile=None):
+  def __init__(self, profile=None, *, include_phase=True):
     self.profile = profile or robot_profile()
+    self.include_phase = include_phase
+    self.names = tuple(name for name in self.names if include_phase or name != 'phase')
     self.history = {name: History() for name in self.names}
 
   def reset(self):
@@ -158,7 +184,7 @@ class ActorObservation:
     }
     obs = np.concatenate([self.history[name].push(terms[name]) for name in self.names])
     obs = obs.astype(np.float32, copy=False)
-    if obs.shape != (275,) or not np.all(np.isfinite(obs)):
+    if obs.shape != (275 if self.include_phase else 265,) or not np.all(np.isfinite(obs)):
       raise FloatingPointError(f"Invalid actor observation: {obs.shape}")
     return obs[None]
 
@@ -223,6 +249,27 @@ def prepare_robot(path, profile=None):
   ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
 
 
+def rc27_obstacle_map(path):
+  """Normalize upstream defaults and degree angles before scene composition."""
+  source = Path(__file__).with_name("maps") / "obstacle_course_2027.xml"
+  root = ET.parse(source).getroot()
+  # compose_scene imports assets/world bodies, but not the map's defaults or
+  # compiler settings. Materialize defaults and let MuJoCo convert rotations
+  # to quaternions so the robot's radian compiler cannot distort the tires.
+  defaults = root.find("default")
+  geom_defaults = defaults.find("geom").attrib
+  for geom in root.find("worldbody").iter("geom"):
+    for key, value in geom_defaults.items():
+      if key not in geom.attrib:
+        geom.set(key, value)
+  root.remove(defaults)
+  spec = mujoco.MjSpec.from_string(ET.tostring(root, encoding="unicode"))
+  spec.compile()
+  path.write_text(spec.to_xml(), encoding="utf-8")
+  # Preserve the competition obstacle dimensions, including thin beams.
+  return MapSpec(path, minimum_box_half_thickness=0.)
+
+
 def build_scene(args):
   profile = robot_profile(args.robot)
   out = args.output_dir.expanduser().resolve() / ("all_maps" if args.gui else args.map)
@@ -233,17 +280,20 @@ def build_scene(args):
     specs = {"flat": flat_map(out / "flat.xml")}
     from sim2sim.tpout.maps import all_terrain_map
     specs["all_terrain"] = all_terrain_map(out / "all_terrain.xml")
+    specs["rc27_obstacle"] = rc27_obstacle_map(out / "rc27_obstacle.xml")
     specs.update({
       name: bundled_map_spec(
         name, minimum_box_half_thickness=0.025,
         contact_params={"condim": "3"},
-      ) for name in MAPS if name != "all_terrain"
+      ) for name in MAPS if name not in {"all_terrain", "rc27_obstacle"}
     })
     if args.terrain_xml:
       specs["custom"] = MapSpec(args.terrain_xml.expanduser().resolve())
   else:
     if args.terrain_xml:
       name, spec = "custom", MapSpec(args.terrain_xml.expanduser().resolve())
+    elif args.map == "rc27_obstacle":
+      name, spec = "rc27_obstacle", rc27_obstacle_map(out / "rc27_obstacle.xml")
     elif args.map == "all_terrain":
       from sim2sim.tpout.maps import all_terrain_map
       name, spec = "all_terrain", all_terrain_map(out / "all_terrain.xml")
@@ -337,23 +387,31 @@ class Player:
       str(policy), sess_options=session_options, providers=["CPUExecutionProvider"]
     )
     inp, out = self.session.get_inputs()[0], self.session.get_outputs()[0]
-    if inp.shape[-1] != 275 or out.shape[-1] != 16:
-      raise ValueError(f"Expected ONNX [1,275]->[1,16], got {inp.shape}->{out.shape}")
+    if inp.shape[-1] not in (265, 275) or out.shape[-1] != 16:
+      raise ValueError(f"Expected Dog27 ONNX [1,265/275]->[1,16], got {inp.shape}->{out.shape}")
     meta = self.session.get_modelmeta().custom_metadata_map
     expected_obs = "base_ang_vel,projected_gravity,command,phase,joint_pos,joint_vel,wheel_joint_vel,actions"
+    if inp.shape[-1] == 265:
+      expected_obs = expected_obs.replace(',phase', '')
+      # Narrow bridge has a different reference pose and per-joint residual scale.
+      # Validate that exact contract instead of silently applying generic control.
+      profile = no_phase_robot_profile(meta, profile)
+      self.profile = profile
+      self.obs = ActorObservation(profile, include_phase=False)
     if meta.get("observation_names") != expected_obs:
       raise ValueError("ONNX observation order differs from the Dog27 configuration")
-    if not np.all(np.fromstring(meta["observation_terms_history_length"], sep=",") == HISTORY):
+    history = np.fromstring(meta["observation_terms_history_length"], sep=",")
+    if history.size != len(expected_obs.split(',')) or not np.all(history == HISTORY):
       raise ValueError("ONNX history length differs from the Dog27 configuration")
     joint_names = meta["joint_names"].split(",")
     defaults = dict(zip(joint_names, np.fromstring(meta["default_joint_pos"], sep=",")))
     if not np.allclose([defaults[n] for n in profile.leg_joints], profile.default_q, atol=0.00051):
       raise ValueError(
-        "ONNX default pose does not match the corrected Dog27 configuration. "
-        "The 20261030 model was trained with the old rear-leg pose. "
-        "Use --stand to preview the corrected pose, or --policy with a retrained model."
+        "ONNX default pose does not match the selected Dog27 policy contract "
+        "(reference pose must match the exported policy)."
       )
-    if not np.isclose(float(meta["action_scale"]), profile.leg_scale):
+    scale = np.fromstring(meta["action_scale"], sep=",")
+    if scale.size not in (1, 12) or not np.allclose(scale, profile.leg_scale):
       raise ValueError("ONNX action scale differs from the Dog27 configuration")
     self.input_name, self.output_name = inp.name, out.name
     self.reset()
@@ -369,6 +427,9 @@ class Player:
     self.obs.reset()
     self.motor_delay.reset()
     mujoco.mj_forward(self.model, self.data)
+
+  def wheel_target(self, delayed):
+    return delayed
 
   def push(self):
     self.data.xfrc_applied[self.base_id, :3] = (80.0, 0.0, 20.0)
@@ -386,7 +447,7 @@ class Player:
     if action.shape != (16,) or not np.all(np.isfinite(action)):
       raise FloatingPointError("Policy produced an invalid action")
     self.last_action[:] = action
-    target = self.profile.action_default_q + self.profile.leg_scale * action[:12]
+    target = self.leg_target(action)
     wheel = self.profile.wheel_scale * action[12:]
     wheel = np.clip(wheel, -42.9351, 42.9351)
     kp, kd = self.profile.kp.copy(), self.profile.kd.copy()
@@ -408,7 +469,7 @@ class Player:
       self.data.ctrl[self.leg_act] = dc_clip(effort, velocity, self.profile.effort, vmax, self.profile.effort * torque_scale)
       velocity = self.data.qvel[wheel_v]
       self.data.ctrl[self.wheel_act] = dc_clip(
-          strength * 2. * (delayed[12:] - velocity), velocity, 17., 410. * 2 * math.pi / 60, 17. * torque_scale)
+          strength * 2. * (self.wheel_target(delayed[12:]) - velocity), velocity, 17., 410. * 2 * math.pi / 60, 17. * torque_scale)
       if runtime is not None:
         runtime.apply_external_forces(self.model, self.data)
       mujoco.mj_step(self.model, self.data)
@@ -418,6 +479,9 @@ class Player:
 
   def finite(self):
     return np.all(np.isfinite(self.data.qpos)) and np.all(np.isfinite(self.data.qvel))
+
+  def leg_target(self, action):
+    return self.profile.action_default_q + self.profile.leg_scale * action[:12]
 
 
 def default_policy(robot="dog27"):
@@ -455,6 +519,26 @@ def parse_args():
   return args
 
 
+def available_gui_port(preferred, host="127.0.0.1"):
+  """Keep existing panels alive and select a free port for this instance."""
+  if not 0 <= preferred <= 65535:
+    raise ValueError("GUI port must be between 0 and 65535")
+  candidates = [preferred] if preferred == 0 else range(preferred, min(preferred + 32, 65536))
+  for port in candidates:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+      probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+      try:
+        probe.bind((host, port))
+      except OSError as exc:
+        if exc.errno != errno.EADDRINUSE:
+          raise
+        continue
+      return probe.getsockname()[1]
+  with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+    probe.bind((host, 0))
+    return probe.getsockname()[1]
+
+
 def main():
   args = parse_args()
   profile = robot_profile(args.robot)
@@ -475,6 +559,10 @@ def main():
   print(f"[robot] {args.robot}\n[scene] {scene}\n[policy] {policy or 'default posture validation'}")
   runtime = None
   if args.gui:
+    selected_port = available_gui_port(args.gui_port)
+    if selected_port != args.gui_port:
+      print(f"[UI] 端口 {args.gui_port} 不可用，自动切换到 {selected_port}")
+    args.gui_port = selected_port
     spawns = {}
     for name in specs:
       x, y, z, yaw = spawn if name == selected_map else SPAWNS.get(name, SPAWNS["flat"])
@@ -485,7 +573,10 @@ def main():
         "quaternion": [math.cos(yaw / 2), 0, 0, math.sin(yaw / 2)],
       }
     config = make_runtime_config(
-      gui=True, title=f"{args.robot.upper()} MuJoCo 验证", maps={name: "全地形挑战" if name == "all_terrain" else name for name in specs},
+      gui=True, title=f"{args.robot.upper()} MuJoCo 验证", maps={
+        name: {"all_terrain": "全地形挑战", "rc27_obstacle": "2027 障碍赛场地"}.get(name, name)
+        for name in specs
+      },
       map_spawns=spawns, kp=float(profile.kp[0]), kd=float(profile.kd[0]),
       torque_limit=float(max(profile.effort)),
       initial_position=spawns[selected_map]["position"],

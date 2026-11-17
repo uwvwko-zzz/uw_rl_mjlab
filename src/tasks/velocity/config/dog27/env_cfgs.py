@@ -14,6 +14,7 @@ from mjlab.envs.mdp import dr
 from mjlab.managers.event_manager import EventTermCfg
 from mjlab.envs.mdp.actions import JointPositionActionCfg, JointVelocityActionCfg
 from mjlab.managers.observation_manager import ObservationTermCfg
+from mjlab.managers.metrics_manager import MetricsTermCfg
 from mjlab.managers.reward_manager import RewardTermCfg
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.managers.termination_manager import TerminationTermCfg
@@ -31,6 +32,7 @@ from src.tasks.velocity.velocity_env_cfg import make_velocity_env_cfg
 
 from . import mdp
 from .mdp import stair_lane
+from .mdp.performance_curriculum import collect_performance, performance_curriculum
 
 
 _WHEEL_BODY_NAMES = (
@@ -49,7 +51,7 @@ _WHEEL_COLLISION_GEOM_NAMES = (
 
 
 def dog27_rough_blind_env_cfg(
-  play: bool = False,
+  play: bool = False, *, include_phase: bool = False,
 ) -> ManagerBasedRlEnvCfg:
   """Create a blind, history-based Dog27 rough-terrain task."""
   cfg = make_velocity_env_cfg()
@@ -147,10 +149,10 @@ def dog27_rough_blind_env_cfg(
       stairs.step_height_range = (min_stair_height, stair_range_upper)
       stairs.step_width = 0.30
     terrain_generator.sub_terrains["hf_pyramid_slope_inv"].proportion = 0.0
+    # Allocate 10% to thin walls, preserving relative weights of existing terrain.
     for terrain_cfg in terrain_generator.sub_terrains.values():
-      terrain_cfg.proportion *= 0.5
-    terrain_generator.sub_terrains['stair_lane'] = stair_lane.StairLaneCfg(proportion=.40)
-    terrain_generator.sub_terrains['stair_lane20'] = stair_lane.StairLaneCfg(proportion=.10, fixed_height=.20)
+      terrain_cfg.proportion *= .9
+    terrain_generator.sub_terrains['high_wall'] = stair_lane.HighWallCfg(proportion=.10)
 
   leg_joint_cfg = SceneEntityCfg(
     "robot", joint_names=DOG27_LEG_JOINT_NAMES, preserve_order=True
@@ -215,6 +217,10 @@ def dog27_rough_blind_env_cfg(
   critic_terms["foot_contact_forces"].func = mdp.finite_wheel_contact_forces
   for term_name in ("foot_air_time", "foot_contact", "foot_contact_forces"):
     critic_terms[term_name].params = {"sensor_name": wheel_ground_cfg.name}
+
+  if not include_phase:
+    for group in ("actor", "critic"):
+      cfg.observations[group].terms.pop("phase", None)
 
   original_command = cfg.commands['twist']
   cfg.commands['twist'] = stair_lane.LaneCommandCfg(**{
@@ -315,12 +321,11 @@ def dog27_rough_blind_env_cfg(
     weight=3.0,
     params={"command_name": "twist"},
   )
+  cfg.rewards['wall_completion'] = RewardTermCfg(
+    func=stair_lane.wall_completion_reward, weight=1.0)
   cfg.events['reset_base'].func = stair_lane.reset_lane_root
-  cfg.curriculum['terrain_levels'].func = stair_lane.lane_curriculum
-  cfg.rewards['lane_alignment'] = RewardTermCfg(func=stair_lane.lane_alignment, weight=-1.0)
-  cfg.rewards['lane_stall'] = RewardTermCfg(
-    func=stair_lane.lane_stall, weight=-1.0, params={'command_name': 'twist'})
-  cfg.rewards['lane_completion'] = RewardTermCfg(func=stair_lane.lane_metrics_reward, weight=2.0)
+  cfg.curriculum['terrain_levels'].func = performance_curriculum
+  cfg.metrics['course_performance'] = MetricsTermCfg(func=collect_performance, reduce='last')
 
   cfg.terminations["illegal_contact"] = TerminationTermCfg(
     func=velocity_mdp.illegal_contact,
@@ -348,7 +353,7 @@ def dog27_flat_blind_env_cfg(
   play: bool = False,
 ) -> ManagerBasedRlEnvCfg:
   """Create a blind Dog27 flat task for staged training and debugging."""
-  cfg = dog27_rough_blind_env_cfg(play=play)
+  cfg = dog27_rough_blind_env_cfg(play=play, include_phase=True)
 
   assert cfg.scene.terrain is not None
   cfg.scene.terrain.terrain_type = "plane"
@@ -358,8 +363,10 @@ def dog27_flat_blind_env_cfg(
   )
   cfg.observations["critic"].terms.pop("height_scan")
   cfg.curriculum.pop("terrain_levels", None)
+  cfg.metrics.pop("course_performance", None)
   cfg.rewards.pop("commanded_uphill_progress", None)
-  for name in ('lane_alignment', 'lane_stall', 'lane_completion'):
+  cfg.rewards.pop('yaw_rate_error', None)
+  for name in ('lane_alignment', 'lane_stall', 'lane_completion', 'wall_completion'):
     cfg.rewards.pop(name, None)
 
   cfg.sim.mujoco.ccd_iterations = 50

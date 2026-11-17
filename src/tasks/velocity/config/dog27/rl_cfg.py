@@ -45,3 +45,9 @@ def dog27_blind_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     num_steps_per_env=24,
     max_iterations=10001,
   )
+
+
+def dog27_posture_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+  cfg = dog27_blind_ppo_runner_cfg()
+  cfg.experiment_name = "dog27_flat_posture"
+  return cfg

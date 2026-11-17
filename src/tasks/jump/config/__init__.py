@@ -1,0 +1,1 @@
+"""Jump task configurations."""

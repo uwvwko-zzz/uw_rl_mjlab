@@ -1,5 +1,9 @@
 # Dog27 GUI sim2sim
 
+平地站立／收腿低姿态切换使用独立训练任务 `Dog27-Flat-Posture`，训练和切换回放入口见
+[双姿态任务说明](../../src/tasks/velocity/config/dog27/README_posture.md)。
+该任务生成 285 维输入的新策略，使用任务的 Viser 播放器切换姿态。
+
 ```bash
 bash sim2sim/dog27/play.sh
 ```
@@ -11,18 +15,21 @@ bash sim2sim/dog27/play.sh
 从任意目录均可通过 play.sh 的绝对路径启动。Ctrl+C 停止。
 
 W/S 前后、A/D 横移、Q/E 转向；面板支持地图切换、重置、推力和实时参数调整。
-默认完整加载 13 张地图：flat、rc26_track、race_track、stairs、cross_stairs、cross_slope、google_barkour、gap_jump、hurdles、suspended_steps、perlin_rough、dynamic_obstacles、all_terrain。
+默认完整加载 14 张地图：flat、rc26_track、race_track、stairs、cross_stairs、cross_slope、google_barkour、gap_jump、hurdles、suspended_steps、perlin_rough、dynamic_obstacles、all_terrain、rc27_obstacle。
+`rc27_obstacle` 在浏览器菜单显示为“2027 障碍赛场地”，机器人从场地中央起点出发，朝向 +X。
+地图来自 [27rc-dog-race](https://github.com/uwvwko-zzz/27rc-dog-race) 的 `maps/obstacle_course_2027.xml`（V2.0），原文件保存在本目录 `maps/` 下，运行时无需联网。保留上游障碍尺寸、轮胎孔洞、材质和接触参数；场地布局为训练建模版本。
 支持 `--terrain-xml /path/to/scene.xml` 添加自定义地图。
 
 ```bash
 bash sim2sim/dog27/play.sh --map stairs
 bash sim2sim/dog27/play.sh --map all_terrain
+bash sim2sim/dog27/play.sh --map rc27_obstacle
 bash sim2sim/dog27/play.sh --policy /path/to/policy.onnx --gui-port 8769
 ```
 
 轻量设置：单机器人、MuJoCo CPU 物理、ONNX CPU 单线程推理；不导入 mjlab、Torch、Warp，
 不创建 CUDA 仿真环境。默认 960×720、30 FPS，图像渲染仍使用 OpenGL。
-默认显示完整地图菜单，与 YQZ/TPOUT 的地图集合一致。
+默认显示完整地图菜单，包含 YQZ/TPOUT 的地图集合和 2027 障碍赛。
 脚本复用 `.venv-tpout` 的依赖，可用 `DOG27_PYTHON` 指定其他兼容解释器。
 
 ```bash

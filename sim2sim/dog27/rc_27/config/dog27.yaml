@@ -1,0 +1,44 @@
+# 模型路径相对于本 YAML 所在的 config/ 目录。
+# 修改后点击 GUI 的“刷新模型列表”即可重新读取映射。
+default_model: "1"
+posture_toggle_key: p
+jump_key: j
+
+# GUI主面板滑条：initial=初始值，min/max=范围，step=步长。
+# 修改这些配置后重启sim2sim.py生效；速度档位是按键速度，不会自动移动。
+sliders:
+  commands:
+    linear_x: {initial: 1.0, min: 0.0, max: 2.0, step: 0.05}   # W/S 前后，m/s
+    linear_y: {initial: 1.0, min: 0.0, max: 1.5, step: 0.05}   # A/D 横移，m/s
+    yaw: {initial: 1.0, min: 0.0, max: 3.14, step: 0.05}       # Q/E 转向，rad/s
+  control:
+    kp: {initial: 80.0, min: 0.0, max: 250.0, step: 1.0}
+    kd: {initial: 2.0, min: 0.0, max: 15.0, step: 0.1}
+    torque_limit: {initial: 60.0, min: 0.0, max: 200.0, step: 1.0}  # 力矩参考，Nm
+    motor_strength: {initial: 1.0, min: 0.2, max: 1.5, step: 0.01}
+    motor_delay_ms: {initial: 0.0, min: 0.0, max: 100.0, step: 1.0}
+    jump_height: {initial: 0.80, min: 0.62, max: 1.0, step: 0.01}  # 机身最高高度，m
+    jump_distance: {initial: 0.6, min: 0.0, max: 1.2, step: 0.01}  # 首次落地跳距，m
+  model:
+    mass_scale: {initial: 1.0, min: 0.5, max: 2.0, step: 0.01}
+    payload_mass: {initial: 0.0, min: 0.0, max: 10.0, step: 0.1}    # 机身负载，kg
+    friction_scale: {initial: 1.0, min: 0.2, max: 2.0, step: 0.01}
+    gravity_z: {initial: -9.81, min: -15.0, max: -3.0, step: 0.05} # m/s²
+
+models:
+  "1":
+    name: 地形移动
+    policy: /home/uwvwko/桌面/uw_rl_mjlab/logs/dog_27/terrain/3800-policy.onnx
+  "2":
+    name: 站立与低趴
+    policy: /home/uwvwko/桌面/uw_rl_mjlab/logs/dog_27/posture/posture_2100_policy.onnx
+  # 数字键1～9按此映射动态生成，增加模型后点击“刷新模型列表”。
+  "3": 
+    name: 跳跃
+    policy: /home/uwvwko/桌面/uw_rl_mjlab/logs/dog_27/jump/policy_7100.onnx
+  "4":
+    name: 木桥
+    policy: /home/uwvwko/桌面/uw_rl_mjlab/logs/dog_27/bridge/2200_policy.onnx
+  "5":
+    name: 高墙
+    policy: /home/uwvwko/桌面/uw_rl_mjlab/logs/dog_27/wall/1700.onnx

@@ -128,6 +128,7 @@ class RecoveringManagerBasedRlEnv(ManagerBasedRlEnv):
       self.scene.write_data_to_sim()
       self.sim.step()
       self.scene.update(dt=self.physics_dt)
+      self.metrics_manager.compute_substep()
 
     # A rare invalid contact can make one batched simulation non-finite in a
     # single physics step. Reset it before reward/observation computation so
@@ -249,7 +250,10 @@ def run_train(task_id: str, cfg: TrainConfig, log_dir: Path) -> None:
   if rank == 0:
     print(f"[INFO] Logging experiment in directory: {log_dir}")
 
-  env = RecoveringManagerBasedRlEnv(
+  # RunJump relies on mjlab 1.6 reward/reset/command timing, verified by its
+  # shared TPin3 protocol. Keep the stock step implementation for this task.
+  env_class = ManagerBasedRlEnv if task_id == "Dog27-RunJump" else RecoveringManagerBasedRlEnv
+  env = env_class(
     cfg=cfg.env, device=device, render_mode="rgb_array" if cfg.video else None
   )
 

@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mujoco model="flat"><asset><texture name="grid" type="2d" builtin="checker" rgb1=".2 .27 .34" rgb2=".09 .13 .18" width="512" height="512" /><material name="ground_mat" texture="grid" texrepeat="8 8" texuniform="true" /></asset><worldbody><geom name="ground" type="plane" size="30 30 .1" material="ground_mat" friction=".8 .02 .001" condim="3" /></worldbody></mujoco>
