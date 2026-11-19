@@ -42,3 +42,6 @@ models:
   "5":
     name: 高墙
     policy: /home/uwvwko/桌面/uw_rl_mjlab/logs/dog_27/wall/1700.onnx
+  "6":
+    name: 梅花桩
+    policy: /home/uwvwko/桌面/uw_rl_mjlab/logs/dog_27/vision/stones_2000.onnx

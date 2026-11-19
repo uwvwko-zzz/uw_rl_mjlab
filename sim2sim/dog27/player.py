@@ -386,6 +386,8 @@ class Player:
     self.session = ort.InferenceSession(
       str(policy), sess_options=session_options, providers=["CPUExecutionProvider"]
     )
+    if len(self.session.get_inputs()) != 1:
+      raise ValueError('视觉模型请使用 sim2sim/dog27/stones_sim2sim.py --onnx 模型路径')
     inp, out = self.session.get_inputs()[0], self.session.get_outputs()[0]
     if inp.shape[-1] not in (265, 275) or out.shape[-1] != 16:
       raise ValueError(f"Expected Dog27 ONNX [1,265/275]->[1,16], got {inp.shape}->{out.shape}")

@@ -1,0 +1,97 @@
+--- git commit ---
+1351bd1e94c9c6eec7b906ce4f4d5e544863d1bd
+
+
+--- git status ---
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   sim2sim/dog27/__pycache__/player.cpython-313.pyc
+	modified:   sim2sim/dog27/player.py
+	modified:   sim2sim/dog27/rc_27/player.py
+	modified:   src/tasks/velocity/config/dog27/__init__.py
+	modified:   src/tasks/velocity/config/dog27/__pycache__/__init__.cpython-313.pyc
+	modified:   src/tasks/velocity/config/dog27/mdp/__pycache__/stair_lane.cpython-313.pyc
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	logs/rsl_rl/dog27_stones_vision/
+	sim2sim/dog27/__pycache__/stones_sim2sim.cpython-313.pyc
+	sim2sim/dog27/generated/stones_vision/
+	sim2sim/dog27/stones_sim2sim.py
+	src/assets/robots/dog27/__pycache__/stones_vision.cpython-313.pyc
+	src/assets/robots/dog27/stones_vision.py
+	src/tasks/velocity/config/dog27/__pycache__/high_wall_env_cfg.cpython-313.pyc
+	src/tasks/velocity/config/dog27/__pycache__/stones_env_cfg.cpython-313.pyc
+	src/tasks/velocity/config/dog27/__pycache__/stones_runner.cpython-313.pyc
+	src/tasks/velocity/config/dog27/mdp/__pycache__/high_wall.cpython-313.pyc
+	src/tasks/velocity/config/dog27/mdp/__pycache__/stones_vision.cpython-313.pyc
+	src/tasks/velocity/config/dog27/mdp/stones_vision.py
+	src/tasks/velocity/config/dog27/stones_env_cfg.py
+	src/tasks/velocity/config/dog27/stones_runner.py
+	tests/test_dog27_stones_vision.py
+
+no changes added to commit (use "git add" and/or "git commit -a") 
+
+
+--- git diff ---
+diff --git a/sim2sim/dog27/__pycache__/player.cpython-313.pyc b/sim2sim/dog27/__pycache__/player.cpython-313.pyc
+index 212af40..15f9b34 100644
+Binary files a/sim2sim/dog27/__pycache__/player.cpython-313.pyc and b/sim2sim/dog27/__pycache__/player.cpython-313.pyc differ
+diff --git a/sim2sim/dog27/player.py b/sim2sim/dog27/player.py
+index 2d79ece..e71ed3b 100644
+--- a/sim2sim/dog27/player.py
++++ b/sim2sim/dog27/player.py
+@@ -386,6 +386,8 @@ class Player:
+     self.session = ort.InferenceSession(
+       str(policy), sess_options=session_options, providers=["CPUExecutionProvider"]
+     )
++    if len(self.session.get_inputs()) != 1:
++      raise ValueError('视觉模型请使用 sim2sim/dog27/stones_sim2sim.py --onnx 模型路径')
+     inp, out = self.session.get_inputs()[0], self.session.get_outputs()[0]
+     if inp.shape[-1] not in (265, 275) or out.shape[-1] != 16:
+       raise ValueError(f"Expected Dog27 ONNX [1,265/275]->[1,16], got {inp.shape}->{out.shape}")
+diff --git a/sim2sim/dog27/rc_27/player.py b/sim2sim/dog27/rc_27/player.py
+index 23f44ab..847854b 100644
+--- a/sim2sim/dog27/rc_27/player.py
++++ b/sim2sim/dog27/rc_27/player.py
+@@ -51,6 +51,8 @@ def inspect_policy(path):
+     options.intra_op_num_threads = options.inter_op_num_threads = 1
+     session = shared.ort.InferenceSession(str(path), sess_options=options,
+                                          providers=['CPUExecutionProvider'])
++    if len(session.get_inputs()) != 1:
++        raise ValueError('视觉模型需使用 stones_sim2sim.py 专用相机演示脚本')
+     inp, out = session.get_inputs()[0], session.get_outputs()[0]
+     if inp.shape not in ([1, 265], [1, 275], [1, 285]) or out.shape != [1, 16]:
+         raise ValueError(f'需要 [1,265/275/285] -> [1,16]，实际 {inp.shape} -> {out.shape}')
+diff --git a/src/tasks/velocity/config/dog27/__init__.py b/src/tasks/velocity/config/dog27/__init__.py
+index c556102..ade56c0 100644
+--- a/src/tasks/velocity/config/dog27/__init__.py
++++ b/src/tasks/velocity/config/dog27/__init__.py
+@@ -14,6 +14,17 @@ from .narrow_velocity_env_cfg import dog27_narrow_velocity_env_cfg, dog27_narrow
+ 
+ from .high_wall_env_cfg import dog27_high_wall_env_cfg, dog27_high_wall_ppo_runner_cfg
+ 
++from .stones_env_cfg import dog27_stones_vision_env_cfg, dog27_stones_vision_ppo_runner_cfg
++from .stones_runner import StonesVisionRunner
++
++register_mjlab_task(
++  task_id="Dog27-Stepping-Stones-Vision",
++  env_cfg=dog27_stones_vision_env_cfg(),
++  play_env_cfg=dog27_stones_vision_env_cfg(play=True),
++  rl_cfg=dog27_stones_vision_ppo_runner_cfg(),
++  runner_cls=StonesVisionRunner,
++)
++
+ register_mjlab_task(
+   task_id="Dog27-High-Wall",
+   env_cfg=dog27_high_wall_env_cfg(),
+diff --git a/src/tasks/velocity/config/dog27/__pycache__/__init__.cpython-313.pyc b/src/tasks/velocity/config/dog27/__pycache__/__init__.cpython-313.pyc
+index b860f42..c5afad4 100644
+Binary files a/src/tasks/velocity/config/dog27/__pycache__/__init__.cpython-313.pyc and b/src/tasks/velocity/config/dog27/__pycache__/__init__.cpython-313.pyc differ
+diff --git a/src/tasks/velocity/config/dog27/mdp/__pycache__/stair_lane.cpython-313.pyc b/src/tasks/velocity/config/dog27/mdp/__pycache__/stair_lane.cpython-313.pyc
+index 1546833..e9344b9 100644
+Binary files a/src/tasks/velocity/config/dog27/mdp/__pycache__/stair_lane.cpython-313.pyc and b/src/tasks/velocity/config/dog27/mdp/__pycache__/stair_lane.cpython-313.pyc differ

@@ -1,0 +1,48 @@
+--- git commit ---
+1351bd1e94c9c6eec7b906ce4f4d5e544863d1bd
+
+
+--- git status ---
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   src/tasks/velocity/config/dog27/__init__.py
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	logs/rsl_rl/dog27_stones_vision/
+	src/assets/robots/dog27/stones_vision.py
+	src/tasks/velocity/config/dog27/mdp/stones_vision.py
+	src/tasks/velocity/config/dog27/stones_env_cfg.py
+	src/tasks/velocity/config/dog27/stones_runner.py
+	tests/test_dog27_stones_vision.py
+
+no changes added to commit (use "git add" and/or "git commit -a") 
+
+
+--- git diff ---
+diff --git a/src/tasks/velocity/config/dog27/__init__.py b/src/tasks/velocity/config/dog27/__init__.py
+index c556102..ade56c0 100644
+--- a/src/tasks/velocity/config/dog27/__init__.py
++++ b/src/tasks/velocity/config/dog27/__init__.py
+@@ -14,6 +14,17 @@ from .narrow_velocity_env_cfg import dog27_narrow_velocity_env_cfg, dog27_narrow
+ 
+ from .high_wall_env_cfg import dog27_high_wall_env_cfg, dog27_high_wall_ppo_runner_cfg
+ 
++from .stones_env_cfg import dog27_stones_vision_env_cfg, dog27_stones_vision_ppo_runner_cfg
++from .stones_runner import StonesVisionRunner
++
++register_mjlab_task(
++  task_id="Dog27-Stepping-Stones-Vision",
++  env_cfg=dog27_stones_vision_env_cfg(),
++  play_env_cfg=dog27_stones_vision_env_cfg(play=True),
++  rl_cfg=dog27_stones_vision_ppo_runner_cfg(),
++  runner_cls=StonesVisionRunner,
++)
++
+ register_mjlab_task(
+   task_id="Dog27-High-Wall",
+   env_cfg=dog27_high_wall_env_cfg(),

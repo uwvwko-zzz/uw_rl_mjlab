@@ -1,0 +1,145 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mujoco model="dog27_3.0">
+  <compiler angle="radian" meshdir="/home/uwvwko/桌面/uw_rl_mjlab/src/assets/robots/dog27/meshes" />
+
+  <asset>
+    <mesh name="base_link" file="base_link.STL" />
+    <mesh name="FL_hip" file="FL_hip.STL" />
+    <mesh name="FL_thigh" file="FL_thigh.STL" />
+    <mesh name="FL_calf" file="FL_calf.STL" />
+    <mesh name="FL_foot" file="FL_foot.STL" />
+    <mesh name="FR_hip" file="FR_hip.STL" />
+    <mesh name="FR_thigh" file="FR_thigh.STL" />
+    <mesh name="FR_calf" file="FR_calf.STL" />
+    <mesh name="FR_foot" file="FR_foot.STL" />
+    <mesh name="RL_hip" file="RL_hip.STL" />
+    <mesh name="RL_thigh" file="RL_thigh.STL" />
+    <mesh name="RL_calf" file="RL_calf.STL" />
+    <mesh name="RL_foot" file="RL_foot.STL" />
+    <mesh name="RR_hip" file="RR_hip.STL" />
+    <mesh name="RR_thigh" file="RR_thigh.STL" />
+    <mesh name="RR_calf" file="RR_calf.STL" />
+    <mesh name="RR_foot" file="RR_foot.STL" />
+  </asset>
+
+  <worldbody>
+    <body name="base_link">
+      <inertial pos="0 0 0" quat="0 0.707107 0 0.707107" mass="7.2913" diaginertia="0.1698 0.1422 0.0497" />
+      <joint name="floating_base" type="free" />
+      <geom name="base_link_visual_0" type="mesh" contype="0" conaffinity="0" group="2" density="0" rgba="0.69804 0.69804 0.69804 1" mesh="base_link" />
+      <geom name="base_link_collision" size="0.215 0.11 0.06" type="box" conaffinity="0" group="3" priority="1" rgba="0.69804 0.69804 0.69804 1" />
+      <body name="FL_hip" pos="0.228 0.0685 0">
+        <inertial pos="0.0312 0.026731 0" quat="0 0.707107 0 0.707107" mass="0.0171" diaginertia="1.55487e-05 1.34967e-05 1.03626e-05" />
+        <joint name="FL_hip_joint" pos="0 0 0" axis="-1 0 0" range="-0.5236 0.5236" actuatorfrcrange="-17 17" armature="0.01" />
+        <geom name="FL_hip_visual_0" type="mesh" contype="0" conaffinity="0" group="2" density="0" rgba="1 1 1 1" mesh="FL_hip" />
+        <geom name="FL_hip_collision" size="0.024 0.0365" pos="0.0375 0.006 0" quat="0.707107 0 0.707107 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="1 1 1 1" />
+        <body name="FL_thigh" pos="0.051 0.036 0">
+          <inertial pos="-0.0023961 0.049572 -0.095127" quat="0.691378 0.0459851 -0.0425251 0.719773" mass="1.2053" diaginertia="0.0147144 0.0144002 0.000985412" />
+          <joint name="FL_thigh_joint" pos="0 0 0" axis="0 -1 0" range="-2.35794 0.869174" actuatorfrcrange="-60 60" armature="0.01" />
+          <geom name="FL_thigh_visual_0" type="mesh" contype="0" conaffinity="0" group="2" density="0" rgba="0.77647 0.75686 0.73725 1" mesh="FL_thigh" />
+          <geom name="FL_thigh_collision" size="0.049 0.0275" pos="0 0.0305 0" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+          <geom name="FL_thigh_1_collision" size="0.022 0.013 0.075" pos="-0.01 0.052 -0.115" type="box" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+          <geom name="FL_thigh_2_collision" size="0.038 0.025" pos="0 0.063 -0.23" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+          <body name="FL_calf" pos="0 0.0352 -0.23">
+            <inertial pos="0.0015 0.0017 -0.19404" quat="0.700758 0.0318457 -0.0151155 0.712528" mass="0.9193" diaginertia="0.00522002 0.00480231 0.000677673" />
+            <joint name="FL_calf_joint" pos="0 0 0" axis="0 -1 0" range="0 2.5" actuatorfrcrange="-17 17" armature="0.01" />
+            <geom name="FL_calf_visual_0" type="mesh" contype="0" conaffinity="0" group="2" density="0" rgba="0.77647 0.75686 0.73725 1" mesh="FL_calf" />
+            <geom name="FL_calf_collision" size="0.025 0.007" pos="0 -0.008 0" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+            <geom name="FL_calf_1_collision" size="0.015 0.007 0.095" pos="0.005 -0.008 -0.115" type="box" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+            <geom name="FL_calf_2_collision" size="0.045 0.021" pos="0 0.0055 -0.23" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+            <body name="FL_foot" pos="0 0.03 -0.23">
+              <inertial pos="0 0.0245 0" quat="0.707107 0 0 0.707107" mass="1.4391" diaginertia="0.006729 0.0036493 0.0036493" />
+              <joint name="FL_foot_joint" pos="0 0 0" axis="0 -1 0" actuatorfrcrange="-17 17" armature="0.01" />
+              <geom name="FL_foot_visual_0" type="mesh" contype="0" conaffinity="0" group="2" density="0" rgba="1 1 1 1" mesh="FL_foot" />
+              <geom name="FL_wheel_collision" size="0.097 0.0245" pos="0 0.0245 0" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="1 1 1 1" />
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="FR_hip" pos="0.228 -0.0685 0">
+        <inertial pos="0.0312 -0.026731 0" quat="0 0.707107 0 0.707107" mass="0.0171" diaginertia="1.55487e-05 1.34967e-05 1.03626e-05" />
+        <joint name="FR_hip_joint" pos="0 0 0" axis="-1 0 0" range="-0.5236 0.5236" actuatorfrcrange="-17 17" armature="0.01" />
+        <geom name="FR_hip_visual_0" type="mesh" contype="0" conaffinity="0" group="2" density="0" rgba="1 1 1 1" mesh="FR_hip" />
+        <geom name="FR_hip_collision" size="0.024 0.0365" pos="0.0375 -0.006 0" quat="0.707107 0 0.707107 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="1 1 1 1" />
+        <body name="FR_thigh" pos="0.051 -0.036 0">
+          <inertial pos="-0.0023961 -0.049572 -0.095127" quat="0.719773 -0.0425251 0.0459851 0.691378" mass="1.2053" diaginertia="0.0147144 0.0144002 0.000985412" />
+          <joint name="FR_thigh_joint" pos="0 0 0" axis="0 1 0" range="-0.869174 2.35794" actuatorfrcrange="-60 60" armature="0.01" />
+          <geom name="FR_thigh_visual_0" type="mesh" contype="0" conaffinity="0" group="2" density="0" rgba="0.77647 0.75686 0.73725 1" mesh="FR_thigh" />
+          <geom name="FR_thigh_collision" size="0.049 0.0275" pos="0 -0.0305 0" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+          <geom name="FR_thigh_1_collision" size="0.022 0.013 0.075" pos="-0.01 -0.052 -0.115" type="box" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+          <geom name="FR_thigh_2_collision" size="0.038 0.025" pos="0 -0.063 -0.23" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+          <body name="FR_calf" pos="0 -0.0352 -0.23">
+            <inertial pos="0.00015 -0.0018 -0.19449" quat="0.712528 -0.0151155 0.0318457 0.700758" mass="0.9193" diaginertia="0.00522002 0.00480231 0.000677673" />
+            <joint name="FR_calf_joint" pos="0 0 0" axis="0 1 0" range="-2.5 0" actuatorfrcrange="-17 17" armature="0.01" />
+            <geom name="FR_calf_visual_0" type="mesh" contype="0" conaffinity="0" group="2" density="0" rgba="0.77647 0.75686 0.73725 1" mesh="FR_calf" />
+            <geom name="FR_calf_collision" size="0.025 0.007" pos="0 0.008 0" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+            <geom name="FR_calf_1_collision" size="0.015 0.007 0.095" pos="0.005 0.008 -0.115" type="box" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+            <geom name="FR_calf_2_collision" size="0.045 0.021" pos="0 -0.0055 -0.23" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+            <body name="FR_foot" pos="0 -0.03 -0.23">
+              <inertial pos="0 -0.0245 0" quat="0.5 0.5 0.5 0.5" mass="1.4391" diaginertia="0.0067 0.0036493 0.0036" />
+              <joint name="FR_foot_joint" pos="0 0 0" axis="0 1 0" actuatorfrcrange="-17 17" armature="0.01" />
+              <geom name="FR_foot_visual_0" type="mesh" contype="0" conaffinity="0" group="2" density="0" rgba="1 1 1 1" mesh="FR_foot" />
+              <geom name="FR_wheel_collision" size="0.097 0.0245" pos="0 -0.0245 0" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="1 1 1 1" />
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="RL_hip" pos="-0.225 0.0685 0">
+        <inertial pos="-0.034223 0.026731 0" quat="0 0.707107 0 0.707107" mass="0.0171" diaginertia="1.55487e-05 1.34967e-05 1.03626e-05" />
+        <joint name="RL_hip_joint" pos="0 0 0" axis="1 0 0" range="-0.5236 0.5236" actuatorfrcrange="-17 17" armature="0.01" />
+        <geom name="RL_hip_visual_0" type="mesh" contype="0" conaffinity="0" group="2" density="0" rgba="1 1 1 1" mesh="RL_hip" />
+        <geom name="RL_hip_collision" size="0.024 0.0365" pos="-0.0405 0.006 0" quat="0.707107 0 0.707107 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="1 1 1 1" />
+        <body name="RL_thigh" pos="-0.054 0.036 0">
+          <inertial pos="0.0023961 0.049572 -0.095127" quat="0.719773 0.0425251 -0.0459851 0.691378" mass="1.2053" diaginertia="0.0147144 0.0144002 0.000985412" />
+          <joint name="RL_thigh_joint" pos="0 0 0" axis="0 -1 0" range="-0.869174 2.35794" actuatorfrcrange="-60 60" armature="0.01" />
+          <geom name="RL_thigh_visual_0" type="mesh" contype="0" conaffinity="0" group="2" density="0" rgba="0.77647 0.75686 0.73725 1" mesh="RL_thigh" />
+          <geom name="RL_thigh_collision" size="0.049 0.0275" pos="0 0.0305 0" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+          <geom name="RL_thigh_1_collision" size="0.022 0.013 0.075" pos="0.01 0.052 -0.115" type="box" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+          <geom name="RL_thigh_2_collision" size="0.038 0.025" pos="0 0.063 -0.23" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+          <body name="RL_calf" pos="0 0.0352 -0.23">
+            <inertial pos="-0.0014972 0.001837 -0.19449" quat="0.712528 0.0151155 -0.0318457 0.700758" mass="1.4841" diaginertia="0.00522002 0.00480231 0.000677673" />
+            <joint name="RL_calf_joint" pos="0 0 0" axis="0 -1 0" range="-2.5 0" actuatorfrcrange="-17 17" armature="0.01" />
+            <geom name="RL_calf_visual_0" type="mesh" contype="0" conaffinity="0" group="2" density="0" rgba="0.77647 0.75686 0.73725 1" mesh="RL_calf" />
+            <geom name="RL_calf_collision" size="0.025 0.007" pos="0 -0.008 0" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+            <geom name="RL_calf_1_collision" size="0.015 0.007 0.095" pos="-0.005 -0.008 -0.115" type="box" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+            <geom name="RL_calf_2_collision" size="0.045 0.021" pos="0 0.0055 -0.23" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+            <body name="RL_foot" pos="0 0.03 -0.23">
+              <inertial pos="0 0.0245 0" quat="0.707107 0 0 0.707107" mass="1.4391" diaginertia="0.0067 0.0036 0.0036" />
+              <joint name="RL_foot_joint" pos="0 0 0" axis="0 -1 0" actuatorfrcrange="-17 17" armature="0.01" />
+              <geom name="RL_foot_visual_0" type="mesh" contype="0" conaffinity="0" group="2" density="0" rgba="1 1 1 1" mesh="RL_foot" />
+              <geom name="RL_wheel_collision" size="0.097 0.0245" pos="0 0.0245 0" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="1 1 1 1" />
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="RR_hip" pos="-0.225 -0.0685 0">
+        <inertial pos="-0.034223 -0.026731 0" quat="0 0.707107 0 0.707107" mass="0.033264" diaginertia="3.02464e-05 2.62547e-05 2.0158e-05" />
+        <joint name="RR_hip_joint" pos="0 0 0" axis="1 0 0" range="-0.5236 0.5236" actuatorfrcrange="-17 17" armature="0.01" />
+        <geom name="RR_hip_visual_0" type="mesh" contype="0" conaffinity="0" group="2" density="0" rgba="1 1 1 1" mesh="RR_hip" />
+        <geom name="RR_hip_collision" size="0.024 0.0365" pos="-0.0405 -0.006 0" quat="0.707107 0 0.707107 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="1 1 1 1" />
+        <body name="RR_thigh" pos="-0.054 -0.036 0">
+          <inertial pos="0.0023961 -0.049572 -0.095127" quat="0.691378 -0.0459851 0.0425251 0.719773" mass="1.2053" diaginertia="0.0147144 0.0144002 0.000985412" />
+          <joint name="RR_thigh_joint" pos="0 0 0" axis="0 1 0" range="-2.35794 0.869174" actuatorfrcrange="-60 60" armature="0.01" />
+          <geom name="RR_thigh_visual_0" type="mesh" contype="0" conaffinity="0" group="2" density="0" rgba="0.77647 0.75686 0.73725 1" mesh="RR_thigh" />
+          <geom name="RR_thigh_collision" size="0.049 0.0275" pos="0 -0.0305 0" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+          <geom name="RR_thigh_1_collision" size="0.022 0.013 0.075" pos="0.01 -0.052 -0.115" type="box" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+          <geom name="RR_thigh_2_collision" size="0.038 0.025" pos="0 -0.063 -0.23" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+          <body name="RR_calf" pos="0 -0.0352 -0.23">
+            <inertial pos="-0.0015386 -0.0017379 -0.19404" quat="0.700758 -0.0318457 0.0151155 0.712528" mass="1.4992" diaginertia="0.00522002 0.00480231 0.000677673" />
+            <joint name="RR_calf_joint" pos="0 0 0" axis="0 1 0" range="0 2.5" actuatorfrcrange="-17 17" armature="0.01" />
+            <geom name="RR_calf_visual_0" type="mesh" contype="0" conaffinity="0" group="2" density="0" rgba="0.77647 0.75686 0.73725 1" mesh="RR_calf" />
+            <geom name="RR_calf_collision" size="0.025 0.007" pos="0 0.008 0" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+            <geom name="RR_calf_1_collision" size="0.015 0.007 0.095" pos="-0.005 0.008 -0.115" type="box" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+            <geom name="RR_calf_2_collision" size="0.045 0.021" pos="0 -0.0055 -0.23" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="0.77647 0.75686 0.73725 1" />
+            <body name="RR_foot" pos="0 -0.03 -0.23">
+              <inertial pos="0 -0.0245 0" quat="0.707107 0 0 0.707107" mass="1.4391" diaginertia="0.0067 0.0036 0.0036" />
+              <joint name="RR_foot_joint" pos="0 0 0" axis="0 1 0" actuatorfrcrange="-17 17" armature="0.01" />
+              <geom name="RR_foot_visual_0" type="mesh" contype="0" conaffinity="0" group="2" density="0" rgba="1 1 1 1" mesh="RR_foot" />
+              <geom name="RR_wheel_collision" size="0.097 0.0245" pos="0 -0.0245 0" quat="0.707107 0.707107 0 0" type="cylinder" conaffinity="0" group="3" priority="1" rgba="1 1 1 1" />
+            </body>
+          </body>
+        </body>
+      </body>
+    <camera name="front_depth" pos="0.24 0.0 0.04" quat="0.6644630243886747 0.24184476264797525 -0.24184476264797525 -0.6644630243886747" fovy="70.0" /></body>
+  <light pos="0 -3 4" dir="0 1 -1" directional="true" /></worldbody>
+<option timestep="0.005" integrator="implicitfast" iterations="10" ls_iterations="20" ccd_iterations="100" /><actuator><motor name="FL_hip_joint_motor" joint="FL_hip_joint" gear="1" /><motor name="FL_thigh_joint_motor" joint="FL_thigh_joint" gear="1" /><motor name="FL_calf_joint_motor" joint="FL_calf_joint" gear="1" /><motor name="FR_hip_joint_motor" joint="FR_hip_joint" gear="1" /><motor name="FR_thigh_joint_motor" joint="FR_thigh_joint" gear="1" /><motor name="FR_calf_joint_motor" joint="FR_calf_joint" gear="1" /><motor name="RL_hip_joint_motor" joint="RL_hip_joint" gear="1" /><motor name="RL_thigh_joint_motor" joint="RL_thigh_joint" gear="1" /><motor name="RL_calf_joint_motor" joint="RL_calf_joint" gear="1" /><motor name="RR_hip_joint_motor" joint="RR_hip_joint" gear="1" /><motor name="RR_thigh_joint_motor" joint="RR_thigh_joint" gear="1" /><motor name="RR_calf_joint_motor" joint="RR_calf_joint" gear="1" /><motor name="FL_foot_joint" joint="FL_foot_joint" gear="1" /><motor name="FR_foot_joint" joint="FR_foot_joint" gear="1" /><motor name="RL_foot_joint" joint="RL_foot_joint" gear="1" /><motor name="RR_foot_joint" joint="RR_foot_joint" gear="1" /></actuator></mujoco>

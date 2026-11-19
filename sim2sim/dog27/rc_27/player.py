@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import argparse
+from base64 import b64encode
 from dataclasses import dataclass
+import errno
 import hashlib
 from pathlib import Path
 import time
@@ -13,6 +15,8 @@ from runtime_control import ActionSpec, ParameterSpec
 from sim2sim.dog27 import player as shared
 from sim2sim.dog27.posture_sim2sim import PosturePlayer
 from sim2sim.dog27.jump_player import RunJumpPlayer, validate_metadata
+from sim2sim.dog27.stones_sim2sim import VisionPlayer, add_depth_camera
+from src.assets.robots.dog27.stones_vision import CAMERA_HEIGHT, CAMERA_WIDTH, DEPTH_HISTORY_LAGS, VISION_CONTRACT
 from src.assets.robots.dog27.jump import CONTRACT, JumpSettings
 
 HERE = Path(__file__).resolve().parent
@@ -39,6 +43,8 @@ class Policy:
             name = str(self.path.relative_to(shared.ROOT))
         except ValueError:
             name = str(self.path)
+        if self.contract == VISION_CONTRACT:
+            return f"{name} [梅花桩视觉]"
         kind = "跑跳" if self.contract == CONTRACT else (
             "无相位移动" if self.inputs == 265 else ("站立/低趴" if self.inputs == 285 else "普通移动"))
         return f'{name} [{kind}]'
@@ -51,11 +57,20 @@ def inspect_policy(path):
     options.intra_op_num_threads = options.inter_op_num_threads = 1
     session = shared.ort.InferenceSession(str(path), sess_options=options,
                                          providers=['CPUExecutionProvider'])
+    meta = session.get_modelmeta().custom_metadata_map
+    if meta.get('policy_contract') == VISION_CONTRACT:
+        inputs = {i.name: i.shape for i in session.get_inputs()}
+        if (inputs != {'obs': [1, 265],
+                       'depth': [1, len(DEPTH_HISTORY_LAGS), CAMERA_HEIGHT, CAMERA_WIDTH]}
+                or session.get_outputs()[0].shape != [1, 16]):
+            raise ValueError('梅花桩模型需要 265 维本体观测和 4 帧深度图')
+        return Policy(path, 265, VISION_CONTRACT)
+    if len(session.get_inputs()) != 1:
+        raise ValueError('不支持的 ONNX 输入协议')
     inp, out = session.get_inputs()[0], session.get_outputs()[0]
     if inp.shape not in ([1, 265], [1, 275], [1, 285]) or out.shape != [1, 16]:
         raise ValueError(f'需要 [1,265/275/285] -> [1,16]，实际 {inp.shape} -> {out.shape}')
     size = inp.shape[-1]
-    meta = session.get_modelmeta().custom_metadata_map
     if meta.get('policy_contract') == CONTRACT:
         validate_metadata(meta)
         if size != 275: raise ValueError('RunJump requires 275 inputs')
@@ -208,6 +223,10 @@ MODEL_UI = r'''
 <section style="margin:12px 0"><h2>模型测试</h2>
 <label><span>ONNX 模型</span><select id="rc27-select" style="grid-column:1/-1"></select></label>
 <button id="rc27-refresh" class="secondary">刷新模型列表</button>
+<div id="rc27-depth-panel" hidden>
+<p>策略深度图 · 最新帧（近亮远暗）</p>
+<canvas id="rc27-depth" width="64" height="48" style="width:100%;max-width:320px;height:auto;image-rendering:pixelated"></canvas>
+</div>
 <p id="rc27-status"></p><p id="rc27-error" style="color:#ffae9b"></p>
 <p class="keys">原地切换模型，保留物理状态并清空策略历史。数字键切换模型，P 切换站立/低趴，J 单次跳跃（跑跳模型）；映射来自 config/dog27.yaml。</p></section>
 <script>
@@ -229,6 +248,16 @@ async function rcRefresh(){
     if(!rcPending)rcSelect.value=v.active;
     document.getElementById('rc27-status').textContent='当前：'+v.label+' | '+v.mode+' | 机身高度 '+v.height_mm+' mm | 实际指令 '+v.command.join(', ');
     document.getElementById('rc27-error').textContent=v.error;
+    document.getElementById('rc27-depth-panel').hidden=!v.depth;
+    if(v.depth){
+      const canvas=document.getElementById('rc27-depth'),ctx=canvas.getContext('2d');
+      const image=ctx.createImageData(canvas.width,canvas.height),gray=atob(v.depth);
+      for(let i=0;i<gray.length;i++){
+        const value=gray.charCodeAt(i),j=i*4;
+        image.data[j]=image.data[j+1]=image.data[j+2]=value;image.data[j+3]=255;
+      }
+      ctx.putImageData(image,0,0);
+    }
   }catch(e){}
 }
 rcRefresh();setInterval(rcRefresh,300);
@@ -243,6 +272,8 @@ def extend_panel(runtime):
 
 
 def load_player(model, policy, spawn):
+    if policy.contract == VISION_CONTRACT:
+        return VisionPlayer(model, policy.path, spawn)
     if policy.contract == CONTRACT:
         return RunJumpPlayer(model, policy.path, spawn)
     if policy.inputs == 285:
@@ -268,6 +299,8 @@ def switch_player(model, policy, spawn, previous):
 
 
 def effective_command(player, command):
+    if isinstance(player, VisionPlayer):
+        return np.array([.25, 0., 0.], dtype=np.float32)
     command = np.asarray(command, dtype=np.float32).copy()
     if isinstance(player, PosturePlayer) and (player.mode or player.blend > .01):
         command[0] = np.clip(command[0], -.4, .4)
@@ -281,13 +314,15 @@ def main():
     parser.add_argument('--config', type=Path, default=HERE/'config/dog27.yaml', help='Model/key YAML mapping')
     parser.add_argument('--policy', '--onnx', type=Path, help='Initial ONNX (also added to the selector)')
     parser.add_argument('--model-dir', type=Path, action='append', default=[], help='Additional ONNX directory; repeatable')
-    parser.add_argument('--gui-port', type=int, default=8770)
+    parser.add_argument('--gui-port', type=int, default=8770, help='首选端口，占用时自动换端口；0 由系统分配')
     parser.add_argument('--no-open-browser', action='store_true')
     parser.add_argument('--headless', action='store_true')
     parser.add_argument('--duration', type=float, default=0.)
     parser.add_argument('--spawn', type=float, nargs=4, default=DEFAULT_SPAWN,
                         metavar=('X','Y','Z','YAW'), help='默认坡顶第二起点，朝向楼梯；启动和重置共用此位置')
     args = parser.parse_args()
+    if not 0 <= args.gui_port <= 65535:
+        parser.error('--gui-port 必须在 0 到 65535 之间')
     mapping = load_key_mapping(args.config)
     roots = [HERE/'model', *args.model_dir]
     explicit = [*mapping.paths, *([args.policy] if args.policy else [])]
@@ -305,6 +340,7 @@ def main():
     output = HERE/'generated'
     output.mkdir(parents=True, exist_ok=True)
     shared.prepare_robot(output/'dog27.xml')
+    add_depth_camera(output/'dog27.xml')
     course = shared.rc27_obstacle_map(output/'rc27_obstacle.xml')
     scene = shared.compose_scene(output/'dog27.xml', {MAP:course}, output/'scene.xml',
                                  robot_body_name='base_link', minimum_box_half_thickness=0.)
@@ -326,9 +362,16 @@ def main():
             actions=[ActionSpec('rc27_toggle_posture', '站立 / 低趴', mapping.toggle),ActionSpec('rc27_jump','单次跳跃',mapping.jump)])
         config['runtime_parameter_schema']['commands'] = config['runtime_parameter_schema']['commands'][:3]
         apply_slider_settings(config, args.config)
-        runtime = shared.RuntimeControl(config, map_names=[MAP], base_body_name='base_link')
+        try:
+            runtime = shared.RuntimeControl(config, map_names=[MAP], base_body_name='base_link')
+        except OSError as exc:
+            if getattr(exc.__cause__ or exc, 'errno', None) != errno.EADDRINUSE:
+                raise
+            print(f'[GUI] 端口 {args.gui_port} 已占用，改由系统分配空闲端口', flush=True)
+            config['runtime_ui']['port'] = 0
+            runtime = shared.RuntimeControl(config, map_names=[MAP], base_body_name='base_link')
         extend_panel(runtime)
-        print(f'[GUI] http://127.0.0.1:{args.gui_port} | W/S 前后 A/D 横移 Q/E 转向 | 下拉框切换模型', flush=True)
+        print(f'[GUI] {runtime.panel.url} | W/S 前后 A/D 横移 Q/E 转向 | 下拉框切换模型', flush=True)
         if not args.no_open_browser:
             # Open only after installing the model selector and state.
             runtime.panel.open_browser()
@@ -343,6 +386,10 @@ def main():
             'height_mm':round(float(player.data.qpos[2])*1000),
             'command':[round(float(v),2) for v in command],'error':error,
         }
+        if isinstance(player, VisionPlayer):
+            info['mode'] = '梅花桩自动通行'
+            gray = np.uint8(255 * np.clip((.65 - player.frame[0, 0]) / .55, 0., 1.))
+            info['depth'] = b64encode(gray.tobytes()).decode('ascii')
         with runtime.panel.lock:
             runtime.panel.allowed_actions.update(catalog.policies)
             runtime.panel.allowed_actions.update(mapping.actions())
@@ -398,7 +445,10 @@ def main():
                             # player/data alive if validation/loading fails.
                             chosen = inspect_policy(chosen.path)
                             candidate = switch_player(model,chosen,spawn,player)
+                            previous = player
                             player,active,error = candidate,chosen,''
+                            if isinstance(previous, VisionPlayer):
+                                previous.close()
                             catalog.policies[chosen.key] = chosen
                             with runtime.panel.lock:
                                 runtime.panel.pressed_keys.clear()
@@ -444,6 +494,8 @@ def main():
         pass
     finally:
         if runtime: runtime.close()
+        if isinstance(player, VisionPlayer):
+            player.close()
 
 
 if __name__ == '__main__':
