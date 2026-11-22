@@ -17,12 +17,19 @@ def vision_metadata():
 
 
 class StonesVisionRunner(VelocityOnPolicyRunner):
+    vision_contract = VISION_CONTRACT
+
+    def vision_metadata_overrides(self):
+        return {}
+
     def save(self,path,infos=None):
         super().save(path,infos)
         output=Path(path).parent/'policy.onnx'
         model=onnx.load(output)
         meta={x.key:x.value for x in model.metadata_props}
         meta.update(vision_metadata())
+        meta["policy_contract"] = self.vision_contract
+        meta.update(self.vision_metadata_overrides())
         depth=next(x for x in model.graph.input if x.name=='depth')
         channels=depth.type.tensor_type.shape.dim[1].dim_value
         lags=DEPTH_HISTORY_LAGS if channels==len(DEPTH_HISTORY_LAGS) else (0,)

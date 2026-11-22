@@ -12,11 +12,11 @@ from src.assets.robots.dog27.stones_vision import (
     DEPTH_NEAR,DEPTH_FAR,DEPTH_HISTORY_LAGS,camera_quat,stone_layout)
 
 
-def add_depth_camera(robot):
+def add_depth_camera(robot, *, pos=CAMERA_POS, quat=None, fovy=CAMERA_FOVY):
     import xml.etree.ElementTree as ET
     tree=ET.parse(robot);body=tree.getroot().find(".//body[@name='base_link']")
-    ET.SubElement(body,'camera',name=CAMERA_NAME,pos=' '.join(map(str,CAMERA_POS)),
-                  quat=' '.join(map(str,camera_quat())),fovy=str(CAMERA_FOVY))
+    ET.SubElement(body,'camera',name=CAMERA_NAME,pos=' '.join(map(str,pos)),
+                  quat=' '.join(map(str,camera_quat() if quat is None else quat)),fovy=str(fovy))
     tree.write(robot,encoding='utf-8',xml_declaration=True)
 
 def build_scene(output,difficulty=1.):
@@ -38,12 +38,13 @@ def build_scene(output,difficulty=1.):
 
 
 class VisionPlayer(shared.Player):
-    def __init__(self,model,policy,spawn):
+    def __init__(self, model, policy, spawn, *, contract=VISION_CONTRACT,
+                 camera_pos=CAMERA_POS, camera_quat_wxyz=None, camera_fovy=CAMERA_FOVY):
         super().__init__(model,None,spawn)
         options=ort.SessionOptions();options.intra_op_num_threads=options.inter_op_num_threads=1
         session=ort.InferenceSession(str(policy),sess_options=options,providers=['CPUExecutionProvider'])
         meta=session.get_modelmeta().custom_metadata_map
-        if meta.get('policy_contract')!=VISION_CONTRACT:raise ValueError('需要 Dog27-Stepping-Stones-Vision 视觉模型')
+        if meta.get('policy_contract')!=contract:raise ValueError(f'需要视觉模型协议 {contract}')
         self.depth_lags=tuple(json.loads(meta.get('depth_history_lags','[0]')))
         if self.depth_lags not in ((0,),DEPTH_HISTORY_LAGS):
             raise ValueError('不支持的深度历史间隔')
@@ -52,8 +53,8 @@ class VisionPlayer(shared.Player):
         if session.get_outputs()[0].shape!=[1,16]:raise ValueError('模型动作维度必须为16')
         expected='base_ang_vel,projected_gravity,command,joint_pos,joint_vel,wheel_joint_vel,actions'
         if meta.get('observation_names')!=expected:raise ValueError('观测顺序不匹配')
-        if not np.allclose(json.loads(meta['camera_pos']),CAMERA_POS) or not np.allclose(json.loads(meta['camera_quat']),camera_quat()):raise ValueError('相机安装参数不匹配')
-        if float(meta['camera_fovy'])!=CAMERA_FOVY or float(meta['depth_far'])!=DEPTH_FAR or float(meta['depth_near'])!=DEPTH_NEAR:raise ValueError('相机内参或深度处理不匹配')
+        if not np.allclose(json.loads(meta['camera_pos']),camera_pos) or not np.allclose(json.loads(meta['camera_quat']),camera_quat() if camera_quat_wxyz is None else camera_quat_wxyz):raise ValueError('相机安装参数不匹配')
+        if float(meta['camera_fovy'])!=camera_fovy or float(meta['depth_far'])!=DEPTH_FAR or float(meta['depth_near'])!=DEPTH_NEAR:raise ValueError('相机内参或深度处理不匹配')
         names=meta['joint_names'].split(',');defaults=dict(zip(names,np.fromstring(meta['default_joint_pos'],sep=',')))
         if not np.allclose([defaults[n] for n in self.profile.leg_joints],self.profile.default_q,atol=.00051):raise ValueError('参考角不匹配')
         if not np.allclose(np.fromstring(meta['action_scale'],sep=','),self.profile.leg_scale):raise ValueError('动作尺度不匹配')

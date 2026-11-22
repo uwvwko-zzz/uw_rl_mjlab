@@ -77,45 +77,49 @@ class RecoveringManagerBasedRlEnv(ManagerBasedRlEnv):
   def _recover_invalid_outputs(self):
     # Physics state can be finite while a derived sensor/observation is not.
     # Check the actual PPO inputs after forward(), events and sense(), too.
-    invalid, groups = self._invalid_output_rows()
-    invalid |= NanGuard.detect_nans(self.sim.data)
-    if not invalid.any():
-      return
+    recovered = None
 
-    env_ids = invalid.nonzero(as_tuple=False).squeeze(-1)
-    previous_obs = self.obs_buf
-    self._reset_idx(env_ids)
-    self.scene.write_data_to_sim()
-    self.sim.forward()
-    self.sim.sense()
-    # Backfill only reset histories; healthy environments must not advance twice.
-    fresh_obs = self.observation_manager.compute(update_history=True, env_ids=env_ids)
-
-    def replace_rows(previous, fresh):
+    def replace_rows(previous, fresh, invalid):
       if isinstance(previous, dict):
         for name in previous:
-          replace_rows(previous[name], fresh[name])
+          replace_rows(previous[name], fresh[name], invalid)
       else:
         fresh[~invalid] = previous[~invalid]
 
-    replace_rows(previous_obs, fresh_obs)
-    self.obs_buf = fresh_obs
-    self.reward_buf[invalid] = 0.0
-    self.reset_buf[invalid] = True
-    self.reset_terminated[invalid] = True
-    # True terminal: PPO must not bootstrap from the failed transition.
-    self.reset_time_outs[invalid] = False
-    self.extras.setdefault("log", {})["nan_recovery/output_envs"] = len(env_ids)
-    print(f"[NaN Recovery] Output groups={groups}; reset envs={env_ids[:10].tolist()} "
-          f"(total={len(env_ids)}), reward=0, terminal=True")
+    for attempt in range(3):
+      invalid, groups = self._invalid_output_rows()
+      bad_physics = NanGuard.detect_nans(self.sim.data)
+      invalid |= bad_physics
+      if not invalid.any():
+        if recovered is not None:
+          self.extras.setdefault("log", {})["nan_recovery/output_envs"] = int(recovered.sum())
+        return
+      env_ids = invalid.nonzero(as_tuple=False).squeeze(-1)
+      bad_reward = ~torch.isfinite(self.reward_buf).reshape(self.num_envs, -1).all(-1)
+      sources = {"observations": groups, "reward": bad_reward.nonzero().flatten()[:10].tolist(),
+                 "physics": bad_physics.nonzero().flatten()[:10].tolist()}
+      if attempt == 2:
+        raise RuntimeError(
+          f"NaN/Inf persists after two recovery passes. Env IDs: {env_ids[:10].tolist()}; "
+          f"sources={sources}"
+        )
 
-    remaining, _ = self._invalid_output_rows()
-    remaining |= NanGuard.detect_nans(self.sim.data)
-    if remaining.any():
-      raise RuntimeError(
-        "NaN/Inf persists after environment reset; refusing to feed invalid data "
-        f"to PPO. Env IDs: {remaining.nonzero().flatten()[:10].tolist()}"
-      )
+      previous_obs = self.obs_buf
+      self._reset_idx(env_ids)
+      self.scene.write_data_to_sim()
+      self.sim.forward()
+      self.sim.sense()
+      # Backfill reset histories without advancing healthy environments twice.
+      fresh_obs = self.observation_manager.compute(update_history=True, env_ids=env_ids)
+      replace_rows(previous_obs, fresh_obs, invalid)
+      self.obs_buf = fresh_obs
+      self.reward_buf[invalid] = 0.0
+      self.reset_buf[invalid] = True
+      self.reset_terminated[invalid] = True
+      self.reset_time_outs[invalid] = False
+      recovered = invalid.clone() if recovered is None else recovered | invalid
+      print(f"[NaN Recovery] pass={attempt + 1}, reset={env_ids[:10].tolist()} "
+            f"(total={len(env_ids)}), sources={sources}, reward=0, terminal=True")
 
   def step(self, action: torch.Tensor):
     if not torch.isfinite(action).all():
