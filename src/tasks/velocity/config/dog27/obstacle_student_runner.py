@@ -2,6 +2,7 @@
 from dataclasses import asdict
 import os
 import json
+from pathlib import Path
 
 import torch
 from torch import nn
@@ -57,11 +58,14 @@ class ObstacleStudentRunner(StonesVisionRunner):
         if any(paths) and not all(paths):
             raise ValueError('Set both DOG27_GAP_TEACHER and DOG27_PLATFORM_TEACHER')
         if all(paths):
-            for model, path in zip((self.alg._raw_teacher.gap, self.alg._raw_teacher.platform), paths):
-                checkpoint = torch.load(path, map_location=device, weights_only=False)
-                model.load_state_dict(checkpoint['actor_state_dict'], strict=True)
-                model.eval()
-            self.alg.teacher_loaded = True
+            self._load_teachers(paths)
+
+    def _load_teachers(self, paths):
+        for model, path in zip((self.alg._raw_teacher.gap, self.alg._raw_teacher.platform), paths):
+            checkpoint = torch.load(path, map_location=self.device, weights_only=False)
+            model.load_state_dict(checkpoint['actor_state_dict'], strict=True)
+            model.eval()
+        self.alg.teacher_loaded = True
 
     def vision_metadata_overrides(self):
         return dict(camera_pos=json.dumps(CAMERA_POS), camera_quat=json.dumps(CAMERA_QUAT),
@@ -74,5 +78,9 @@ class ObstacleStudentRunner(StonesVisionRunner):
 
     def learn(self, *args, **kwargs):
         if not self.alg.teacher_loaded:
-            raise RuntimeError('Provide both Teacher checkpoints or resume a Student checkpoint')
+            artifacts = Path(__file__).resolve().parents[5] / 'artifacts'
+            self._load_teachers((
+                artifacts / 'dog27_gap_teacher/80cm_seeded/model_4800.pt',
+                artifacts / 'dog27_platform_teacher/model_1400.pt',
+            ))
         return super().learn(*args, **kwargs)

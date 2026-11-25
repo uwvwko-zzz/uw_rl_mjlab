@@ -24,8 +24,8 @@ def main():
         parser.error(f'找不到模型: {args.checkpoint}')
 
     is_gap = args.terrain == 'gap'
-    low, high = ((gap.MIN_WIDTH, gap.MAX_WIDTH) if is_gap else
-                 (platform.MIN_HEIGHT, platform.MAX_HEIGHT))
+    low, high = ((gap.MIN_WIDTH, gap.TEACHER_MAX_WIDTH) if is_gap else
+                 (platform.MIN_HEIGHT, platform.TEACHER_MAX_HEIGHT))
     size = high if args.size_cm is None else args.size_cm / 100
     if not low <= size <= high:
         parser.error(f'--size-cm 必须在 {low*100:g}～{high*100:g} 之间')

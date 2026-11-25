@@ -1,5 +1,6 @@
 """Teacher-only maneuver commands, dismount rewards and split height curriculum."""
 from dataclasses import dataclass
+from math import radians
 
 import torch
 from mjlab.tasks.velocity.mdp.velocity_command import UniformVelocityCommand, UniformVelocityCommandCfg
@@ -9,11 +10,31 @@ from . import platform
 
 
 class PlatformCommand(UniformVelocityCommand):
+    def __init__(self, cfg, env):
+        super().__init__(cfg, env)
+        self.course_episode = torch.zeros(env.num_envs, device=self.device, dtype=torch.bool)
+        self.course_speed = torch.zeros(env.num_envs, device=self.device)
+        self.departure_delay = torch.zeros_like(self.course_speed)
+
     def _resample_command(self, env_ids):
         super()._resample_command(env_ids)
+        if self.cfg.course_fraction:
+            fresh = env_ids[self.command_counter[env_ids] == 0]
+            obstacle = platform.height(self._env)[fresh] > 0
+            sample = torch.rand(len(fresh), device=self.device) < self.cfg.course_fraction
+            self.course_episode[fresh] = obstacle & sample
+        dedicated = self.course_episode[env_ids]
+        ids = env_ids[dedicated]
+        self.time_left[ids] = self._env.max_episode_length_s + 1.
+        self.is_standing_env[ids] = False
+        self.vel_command_b[ids] = 0.
+        self.course_speed[ids] = torch.empty(len(ids), device=self.device).uniform_(.35, .65)
+        delay = platform.descent_mask(self._env)[ids] & (torch.rand(len(ids), device=self.device) < .4)
+        self.departure_delay[ids] = delay * torch.empty_like(self.course_speed[ids]).uniform_(.8, 1.4)
+        self.vel_command_b[ids, 0] = torch.where(delay, 0., self.course_speed[ids])
         draw = torch.rand(len(env_ids), device=self.device)
-        turning = ~self.is_standing_env[env_ids] & (draw < .25)
-        lateral = ~self.is_standing_env[env_ids] & (draw >= .25) & (draw < .50)
+        turning = ~dedicated & ~self.is_standing_env[env_ids] & (draw < .25)
+        lateral = ~dedicated & ~self.is_standing_env[env_ids] & (draw >= .25) & (draw < .50)
         for mask, axis, low, high in ((turning, 2, .25, .80), (lateral, 1, .10, .30)):
             ids = env_ids[mask]
             value = self.vel_command_b[ids, axis]
@@ -22,8 +43,19 @@ class PlatformCommand(UniformVelocityCommand):
             self.vel_command_b[ids, axis] = sign * torch.empty_like(value).uniform_(low, high)
 
 
+    def _update_command(self, env_ids=None):
+        super()._update_command(env_ids)
+        ids = slice(None) if env_ids is None else env_ids
+        elapsed = self._env.max_episode_length_s + 1. - self.time_left[ids]
+        forward = torch.where(elapsed >= self.departure_delay[ids], self.course_speed[ids], 0.)
+        self.vel_command_b[ids, 0] = torch.where(
+            self.course_episode[ids], forward, self.vel_command_b[ids, 0])
+
+
 @dataclass(kw_only=True)
 class PlatformCommandCfg(UniformVelocityCommandCfg):
+    course_fraction: float = 0.
+
     def build(self, env):
         return PlatformCommand(self, env)
 
@@ -41,10 +73,30 @@ def maneuver_cost(env):
     return turn * turn_error.clamp(max=4.) + side * side_error.clamp(max=4.)
 
 
+def ascent_orientation_cost(env, asset_cfg):
+    robot = env.scene[asset_cfg.name]
+    gravity = robot.data.projected_gravity_b
+    nose_up = (-gravity[:, 0]).clamp(0., 1.)
+    # Successful 80–100 cm replays reached roughly 62–65 degrees nose-up.
+    allowance = radians(70.) * platform.update(env)['climb_pitch_scale']
+    excess = (nose_up.asin() - allowance).clamp_min(0.).sin()
+    return gravity[:, :2].square().sum(1) - (nose_up.square() - excess.square())
+
+
+def ascent_angular_velocity_cost(env, asset_cfg):
+    robot = env.scene[asset_cfg.name]
+    wx, wy = robot.data.body_link_ang_vel_w[:, asset_cfg.body_ids, :2].squeeze(1).unbind(1)
+    yaw = robot.data.heading_w
+    pitch_rate = (wy * yaw.cos() - wx * yaw.sin()).abs()
+    allowance = platform.update(env)['climb_posture_scale']  # Up to 1 rad/s.
+    excess = (pitch_rate - allowance).clamp_min(0.)
+    return (wx.square() + wy.square() - pitch_rate.square() + excess.square()).clamp_min(0.)
+
+
 def descent_state(env):
     if not hasattr(env, '_platform_descent'):
         env._platform_descent = {k: torch.zeros(env.num_envs, device=env.device)
-                                 for k in ('attempt','hold','done','pulse','best','progress','landing')}
+                                 for k in ('attempt','hold','done','pulse','best','progress','landing','edge_best','edge_progress')}
         env._platform_descent['step'] = -1
     return env._platform_descent
 
@@ -69,7 +121,7 @@ def reset(env, env_ids, **kwargs):
         robot.write_root_link_pose_to_sim(pose, env_ids=ids)
         robot.write_root_link_velocity_to_sim(robot.data.default_root_state[ids, 7:13], env_ids=ids)
     s = descent_state(env)
-    for k in ('attempt','hold','done','pulse','best','progress','landing'):
+    for k in ('attempt','hold','done','pulse','best','progress','landing','edge_best','edge_progress'):
         s[k][env_ids] = 0.
 
 
@@ -93,6 +145,15 @@ def update_descent(env):
     approach = active & toward & near & (s['done'] == 0)
     s['attempt'][:] += approach * env.step_dt
     attempted = active & (s['attempt'] > 0)
+    # Small progress before first ground contact: cross the edge, then lower each
+    # front wheel. Pay only new best progress while the driver requests descent.
+    edge = ((platform.EDGE_X + .22 - x[:, :2]) / .30).clamp(0., 1.)
+    lower = ((h[:, None] - clearance[:, :2]) / h[:, None].clamp_min(.10)).clamp(0., 1.)
+    edge_value = (.45 * edge + .55 * lower * floor[:, :2]).mean(1)
+    guided = attempted & toward & (s['done'] == 0)
+    edge_best = torch.where(guided, torch.maximum(s['edge_best'], edge_value), s['edge_best'])
+    s['edge_progress'][:] = edge_best - s['edge_best']
+    s['edge_best'][:] = edge_best
     grounded = floor & (clearance.abs() < .06) & contact
     progress = grounded.float().mean(1)
     best = torch.where(attempted, torch.maximum(s['best'], progress), s['best'])
@@ -112,11 +173,36 @@ def update_descent(env):
 
 def descent_reward(env):
     s = update_descent(env)
-    return (.60*s['progress'] + 2.*s['pulse'])/env.step_dt - .5*s['landing']
+    return (.45*s['edge_progress'] + .60*s['progress'] + 2.*s['pulse'])/env.step_dt - .5*s['landing']
 
 
 def descended(env):
     return update_descent(env)['done']
+
+
+def seed_ascent_curriculum(env, env_ids=None, descent_level=0, ascent_top_fraction=0.):
+    """Optional starting levels for a checkpoint already tested on 80 cm."""
+    del env_ids
+    terrain = env.scene.terrain
+    generator = terrain.cfg.terrain_generator
+    if generator.num_rows != platform.TEACHER_LEVELS or 'descent' not in generator.sub_terrains:
+        return
+    col = tuple(generator.sub_terrains).index('platform')
+    ids = (terrain.terrain_types == col).nonzero().flatten()
+    ids = ids[torch.randperm(len(ids), device=ids.device)]
+    # Skip the already-mastered low ascent curriculum while retaining a spread.
+    levels = terrain.terrain_levels
+    levels[ids] = 12  # 70 cm
+    levels[ids[:len(ids)//4]] = 10  # 60 cm
+    levels[ids[3*len(ids)//4:]] = 14  # 80 cm
+    if ascent_top_fraction:
+        levels[ids] = 3  # 25 cm
+        levels[ids[:round(ascent_top_fraction * len(ids))]] = platform.TEACHER_LEVELS - 1
+    terrain.env_origins[ids] = terrain.terrain_origins[levels[ids], terrain.terrain_types[ids]]
+    if descent_level:
+        down = platform.descent_mask(env).nonzero().flatten()
+        levels[down] = descent_level
+        terrain.env_origins[down] = terrain.terrain_origins[levels[down], terrain.terrain_types[down]]
 
 
 def curriculum(env, env_ids):
@@ -124,9 +210,10 @@ def curriculum(env, env_ids):
     is_down = platform.descent_mask(env)
     terrain = env.scene.terrain
     before = terrain.terrain_levels[env_ids]
-    success = torch.where(is_down[env_ids], down['done'][env_ids], up['done'][env_ids]) > 0
+    dedicated = env.command_manager.get_term('twist').course_episode[env_ids]
+    success = dedicated & (torch.where(is_down[env_ids], down['done'][env_ids], up['done'][env_ids]) > 0)
     attempt = torch.where(is_down[env_ids], down['attempt'][env_ids], up['attempt'][env_ids])
-    failure = ~success & (attempt >= .15)
+    failure = dedicated & ~success & (attempt >= .15)
     wins = torch.where(success, up['wins'][env_ids]+1, torch.where(failure, 0., up['wins'][env_ids]))
     losses = torch.where(failure, up['losses'][env_ids]+1, torch.where(success, 0., up['losses'][env_ids]))
     top = terrain.cfg.terrain_generator.num_rows - 1
@@ -142,6 +229,7 @@ def curriculum(env, env_ids):
             f'{prefix}_mean_height_m': (h*mask).sum()/mask.sum().clamp_min(1),
             f'{prefix}_max_height_m': (h*mask).max(),
             f'{prefix}_level_100cm_fraction': ((h>=platform.TEACHER_MAX_HEIGHT-1.e-5)&mask).sum()/mask.sum().clamp_min(1),
+            f'{prefix}_dedicated_episodes': (dedicated&subset).sum().float(),
             f'{prefix}_evaluated_episodes': count.float(),
             f'{prefix}_success_rate': (success&subset).sum()/count.clamp_min(1),
         })

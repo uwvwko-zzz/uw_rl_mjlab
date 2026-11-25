@@ -1,6 +1,7 @@
 """Run the joint obstacle Student in standalone MuJoCo + ONNX Runtime."""
 import argparse
 from base64 import b64encode
+from copy import deepcopy
 from pathlib import Path
 import os
 import sys
@@ -14,6 +15,7 @@ os.environ.setdefault('MUJOCO_GL', 'egl')
 
 import mujoco
 import numpy as np
+from runtime_control.runtime import DEFAULT_SCHEMA
 
 from sim2sim.dog27 import player as shared
 from sim2sim.dog27.depth_panel import LEFT_DEPTH_HTML
@@ -25,9 +27,14 @@ from src.assets.robots.dog27.stones_vision import DEPTH_HISTORY_LAGS
 
 DEFAULT_ONNX = ROOT / 'artifacts/dog27_gap_platform_student/model_1900.onnx'
 EDGE = 4.
+MIN_SIZE_CM = 10
+SIZE_STEP_CM = 5
+MAX_SIZE_CM = {'gap': 80, 'platform': 100}
+SIZE_KEYS = {'gap': 'gap_width_cm', 'platform': 'platform_height_cm'}
 
 
-def build_map(directory, terrain, size):
+def build_map(directory, name, size):
+    terrain = name.split('_', 1)[0]
     root = ET.Element('mujoco')
     world = ET.SubElement(root, 'worldbody')
 
@@ -46,7 +53,7 @@ def build_map(directory, terrain, size):
     else:
         slab('floor', 0., 8., -.30, 0.)
         slab('platform', EDGE, 8., 0., size)
-    map_path = directory / f'{terrain}.xml'
+    map_path = directory / f'{name}.xml'
     ET.ElementTree(root).write(map_path, encoding='utf-8')
     return shared.MapSpec(map_path, minimum_box_half_thickness=0.)
 
@@ -70,17 +77,30 @@ def main():
     parser.add_argument('--duration', type=float, default=0.)
     parser.add_argument('--vx', type=float, default=.50, help='headless 前进指令')
     args = parser.parse_args()
-    maximum = 60 if args.terrain == 'gap' else 80
+    sizes = MAX_SIZE_CM.copy()
+    maximum = sizes[args.terrain]
     cm = maximum if args.size_cm is None else args.size_cm
-    if not 10 <= cm <= maximum:
-        parser.error(f'--size-cm 必须在 10～{maximum} 之间')
+    if not MIN_SIZE_CM <= cm <= maximum:
+        parser.error(f'--size-cm 必须在 {MIN_SIZE_CM}～{maximum} 之间')
     if not args.onnx.is_file():
         parser.error(f'找不到 ONNX: {args.onnx}')
-    sizes = {'gap': 60, 'platform': 80}
     sizes[args.terrain] = cm
-    labels = {'gap': f'沟壑 · {sizes["gap"]:g} cm', 'platform': f'高台 · {sizes["platform"]:g} cm'}
+    labels = {'gap': '沟壑', 'platform': '高台'}
+    if args.headless:
+        scene_sizes = {args.terrain: cm}
+    else:
+        variants = {
+            name: {
+                size: f'{name}_{index}'
+                for index, size in enumerate(sorted(
+                    set(range(MIN_SIZE_CM, maximum + 1, SIZE_STEP_CM)) | {sizes[name]}
+                ))
+            }
+            for name, maximum in MAX_SIZE_CM.items()
+        }
+        scene_sizes = {key: size for options in variants.values() for size, key in options.items()}
     with tempfile.TemporaryDirectory(prefix='dog27-obstacle-') as tmp:
-        scene = build_scene(Path(tmp), {args.terrain: cm} if args.headless else sizes)
+        scene = build_scene(Path(tmp), scene_sizes)
         model = mujoco.MjModel.from_xml_path(str(scene))
     spawn = (3., 4., .50, 0.)
     player = VisionPlayer(model, args.onnx, spawn, contract=VISION_CONTRACT,
@@ -93,24 +113,33 @@ def main():
         if not args.headless:
             port = shared.available_gui_port(args.gui_port)
             config = shared.make_runtime_config(gui=True, title='Dog27 Student · 沟壑与高台',
-                maps=labels, map_spawns={name: {'position': spawn[:3], 'quaternion': (1.,0.,0.,0.)}
+                maps=labels, map_spawns={name: {'position': spawn[:3], 'quaternion': (1., 0., 0., 0.)}
                                          for name in labels},
                 kp=80., kd=2., torque_limit=60., initial_position=spawn[:3],
                 command=(.50, .25, .60, .4), port=port, open_browser=False,
                 render={'width': 960, 'height': 640, 'fps': 30})
             config['runtime_ui'].update(camera_distance=2.8, camera_azimuth=105, camera_elevation=-25)
             config['runtime_ui']['default_map'] = args.terrain
-            runtime = shared.RuntimeControl(config, map_names=list(labels), base_body_name='base_link')
+            schema = deepcopy(DEFAULT_SCHEMA)
+            for name, label in (('gap', '沟壑宽度'), ('platform', '高台高度')):
+                schema['commands'].append([
+                    SIZE_KEYS[name], f'{label} (cm)', MIN_SIZE_CM,
+                    MAX_SIZE_CM[name], SIZE_STEP_CM,
+                ])
+            config['runtime_parameter_schema'] = schema
+            config['runtime_parameters'] = {SIZE_KEYS[name]: size for name, size in sizes.items()}
+            runtime = shared.RuntimeControl(config, map_names=list(scene_sizes), base_body_name='base_link')
 
-            def activate_map(name):
+            def activate_map(variant):
                 with runtime.model_lock:
-                    runtime.maps.activate(model, player.data, name)
+                    runtime.maps.activate(model, player.data, variant)
                     # Exclude inactive geometry from depth as well as contacts.
                     for key, group in runtime.maps.groups.items():
-                        model.geom_group[group['ids']] = 0 if key == name else 5
+                        model.geom_group[group['ids']] = 0 if key == variant else 5
                     player.reset()
 
-            activate_map(args.terrain)
+            active_terrain = args.terrain
+            activate_map(variants[active_terrain][sizes[active_terrain]])
             runtime.pending_map = None
             runtime.panel.html += LEFT_DEPTH_HTML
             print(f'[GUI] {runtime.panel.url} | W/S 前后 A/D 横移 Q/E 转向 | 松手归零', flush=True)
@@ -129,9 +158,17 @@ def main():
                                      [-.45, -.30, -.80], [.75, .30, .80])
                 requested_map = runtime.pending_map
                 runtime.pending_map = None
-                switched = requested_map in labels and requested_map != runtime.maps.active_map
+                if requested_map in labels:
+                    active_terrain = requested_map
+                with runtime.panel.lock:
+                    requested_size = runtime.panel.state[SIZE_KEYS[active_terrain]]
+                options = variants[active_terrain]
+                active_size = min(options, key=lambda size: abs(size - requested_size))
+                variant = options[active_size]
+                switched = variant != runtime.maps.active_map
                 if switched:
-                    activate_map(requested_map)
+                    activate_map(variant)
+                    print(f'[地形] {labels[active_terrain]} {active_size:g} cm', flush=True)
                 reset = runtime.consume_reset()
                 if switched or reset:
                     with runtime.panel.lock:

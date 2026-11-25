@@ -157,6 +157,15 @@ def update(env):
     s['max_hold'][:] = torch.maximum(s['max_hold'], s['hold'])
     s['pulse'][:] = ((s['hold'] >= round(HOLD_S / env.step_dt)) & (s['done'] == 0)).float()
     s['done'][:] = torch.maximum(s['done'], s['pulse'])
+    rear_at_edge = wheels[:, 2:, 0].amin(1) < EDGE_X + .06
+    climbing = (
+        ascent & toward & (cmd[:, 0] > .10) & (front_edge <= .40)
+        & rear_at_edge & (s['done'] == 0)
+    )
+    s['climb_posture_scale'] = guidance * climbing
+    s['climb_pitch_scale'] = (
+        (h - LIFT_GUIDANCE_START) / (MAX_HEIGHT - LIFT_GUIDANCE_START)
+    ).clamp(0., 1.) * climbing
     return s
 
 

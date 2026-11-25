@@ -1,0 +1,407 @@
+--- git commit ---
+36eb6dc2ac77ab49a787ba2a7c01f6c065150bc3
+
+
+--- git status ---
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   dog27.md
+	modified:   sim2sim/dog27/__pycache__/gap_teacher_gui.cpython-313.pyc
+	modified:   src/tasks/velocity/config/dog27/__pycache__/gap_env_cfg.cpython-313.pyc
+	modified:   src/tasks/velocity/config/dog27/__pycache__/platform_env_cfg.cpython-313.pyc
+	modified:   src/tasks/velocity/config/dog27/mdp/__pycache__/gap.cpython-313.pyc
+	modified:   src/tasks/velocity/config/dog27/mdp/__pycache__/platform_training.cpython-313.pyc
+	modified:   src/tasks/velocity/config/dog27/mdp/platform_training.py
+	modified:   src/tasks/velocity/config/dog27/platform_env_cfg.py
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	logs/rsl_rl/dog27_platform_teacher/2026-11-22_21-03-27_platform_specialized_smoke/
+	logs/rsl_rl/dog27_platform_teacher/2026-11-22_22-00-42_platform_descent_idle_smoke/
+	logs/rsl_rl/dog27_platform_teacher/2026-11-22_23-08-22_platform_runjump_idle_descent_smoke/
+	logs/rsl_rl/dog27_platform_teacher/2026-11-23_16-48-41_platform_idle_yaw_smoke/
+	logs/rsl_rl/dog27_platform_teacher/2026-11-23_17-09-59_platform_brake_smoke/
+
+no changes added to commit (use "git add" and/or "git commit -a") 
+
+
+--- git diff ---
+diff --git a/dog27.md b/dog27.md
+index 8964209..c598e4e 100644
+--- a/dog27.md
++++ b/dog27.md
+@@ -528,18 +528,17 @@ Teacher 的 play 配置固定 80 cm；键盘 GUI 默认用旧权重测 60 cm，
+ 
+ ### 7.10 独立高台：Dog27-Platform-Teacher
+ 
+-单个垂直台沿接高平台，无斜坡或中间台阶。沟壑 Teacher 的手动速度、零指令、基础动力学随机化与控制参数沿用；训练约 45% 台下起步登台、35% 台上起步下台、20% 平地。
++单个垂直台沿接高平台，无斜坡或中间台阶。沟壑 Teacher 的手动速度、零指令、基础动力学随机化与控制参数沿用；训练约 60% 台下起步登台、25% 台上起步下台、15% 平地。
+ 上下台分别统计课程，高度 **10–100 cm，每级 5 cm**。Actor 本体历史 265 维加特权 266 维；特权在基础高度扫描上新增台沿相对方向和台面高度，共 3 维。高台专用扫描将 187 条向下射线的起点抬高 0.90 m，只扫地形组；高程仍以 base_link 为参考，间距、量程和归一化不变。暂不加相机或 Student。
+ 
+ 收到朝向平台的移动指令、距台沿约 18 cm 内且至少一只后轮撑着低地时，机身和前轮共同抬升的新进度累计最多 +0.4（20 cm 及以下关闭，20–50 cm 线性启用）、两前轮首次获得台面支撑 +0.6；随后后轮抬高的新进度累计最多 +0.5、两后轮首次获得台面支撑 +0.75；四轮各自确认台面接触后，全部留在台沿内侧、未掉下台面且机身直立 0.10 秒 +2；允许短暂抬轮，不再用竖直速度作成功门槛。用轮子接触、位置和轮底高度联合判断台面支撑。机身碰撞按原有规则处理。两次登台成功升级、三次有效失败降级；不尝试登台的回合不影响课程。
+ 
+-下台从台上距边约 1 m 的位置面向低地起步，仍要给移动指令。按四轮首次落到低地的比例累计最多 +0.6，
+-四轮都在台沿外的低地支撑、机身直立持续 0.10 秒给 +2；落地阶段额外轻罚竖直速度、横滚和俯仰角速度。
+-下台两次成功升一级、三次有效失败降一级，和上台各自统计。保留约 25% 零指令；全样本中约 19% 是纯转向、19% 是纯横移，
+-两方向都采样。纯转向额外惩罚转速误差和前后/横向漂移；纯横移额外惩罚横速误差、前后漂移和偏航。
++下台从台上距边约 1 m 的位置面向低地起步，仍要给移动指令。约 40% 的专门下台回合先停 2–5 秒再直走。后轮仍扶住台面、机身未快速下坠时，前轮越沿与下探的新进度最多 +0.25，按四轮首次落到低地的比例累计最多 +0.6，
++四轮都在台沿外的低地支撑、机身直立持续 0.10 秒给 +2；前轮越沿下探后到四轮判成功后 0.3 秒，软罚过大的竖直速度、横滚和俯仰角速度。
++下台两次成功升一级、三次有效失败降一级，和上台各自统计。障碍地形约 85% 的回合持续给 0.35–0.65 m/s 前进指令直到回合结束；只有这些专门回合参与升降级。其余障碍回合和全部平地回合练手动接管，继续采样零指令、纯转向和纯横移，两方向都采样。安全台面或低地至少三轮有支撑时，零指令用 RunJump 同型的实测腿角 L2+L1 惩罚（-12）和轮速目标惩罚（-2）。腿角惩罚随平移、偏航减速渐进启用；新增零指令偏航速度惩罚（-1），以 0.25 rad/s 为分界，低速二次、高速线性，不饱和。纯转向额外惩罚转速误差和前后/横向漂移；纯横移额外惩罚横速误差、前后漂移和偏航。
+ 键盘 GUI 用 `--descent --height-cm 100` 测台上起步，用 `--height-cm 100` 测上台；旧权重需用 `--checkpoint` 换成新训练权重才能评估新增能力。
+ 
+-训练：`PYTHONPATH=. python scripts/train.py Dog27-Platform-Teacher --env.scene.num-envs 4096`。
++训练：`PYTHONPATH=. python scripts/train.py Dog27-Platform-Teacher --env.scene.num-envs 4096`。从已验证的 80 cm Teacher 权重续训时可设置 `DOG27_PLATFORM_WARM_CURRICULUM=1`，上台从 60/70/80 cm 混合起步，下台仍从 10 cm 起步；从零训练不要设置此变量。
+ 
+ ### 7.11 沟壑与高台共用视觉 Student
+ 
+diff --git a/sim2sim/dog27/__pycache__/gap_teacher_gui.cpython-313.pyc b/sim2sim/dog27/__pycache__/gap_teacher_gui.cpython-313.pyc
+index d4b65de..e60a1e7 100644
+Binary files a/sim2sim/dog27/__pycache__/gap_teacher_gui.cpython-313.pyc and b/sim2sim/dog27/__pycache__/gap_teacher_gui.cpython-313.pyc differ
+diff --git a/src/tasks/velocity/config/dog27/__pycache__/gap_env_cfg.cpython-313.pyc b/src/tasks/velocity/config/dog27/__pycache__/gap_env_cfg.cpython-313.pyc
+index b704e48..8614299 100644
+Binary files a/src/tasks/velocity/config/dog27/__pycache__/gap_env_cfg.cpython-313.pyc and b/src/tasks/velocity/config/dog27/__pycache__/gap_env_cfg.cpython-313.pyc differ
+diff --git a/src/tasks/velocity/config/dog27/__pycache__/platform_env_cfg.cpython-313.pyc b/src/tasks/velocity/config/dog27/__pycache__/platform_env_cfg.cpython-313.pyc
+index 8ed84f4..21c49dc 100644
+Binary files a/src/tasks/velocity/config/dog27/__pycache__/platform_env_cfg.cpython-313.pyc and b/src/tasks/velocity/config/dog27/__pycache__/platform_env_cfg.cpython-313.pyc differ
+diff --git a/src/tasks/velocity/config/dog27/mdp/__pycache__/gap.cpython-313.pyc b/src/tasks/velocity/config/dog27/mdp/__pycache__/gap.cpython-313.pyc
+index 15d83c5..8666826 100644
+Binary files a/src/tasks/velocity/config/dog27/mdp/__pycache__/gap.cpython-313.pyc and b/src/tasks/velocity/config/dog27/mdp/__pycache__/gap.cpython-313.pyc differ
+diff --git a/src/tasks/velocity/config/dog27/mdp/__pycache__/platform_training.cpython-313.pyc b/src/tasks/velocity/config/dog27/mdp/__pycache__/platform_training.cpython-313.pyc
+index b1fca78..8b72366 100644
+Binary files a/src/tasks/velocity/config/dog27/mdp/__pycache__/platform_training.cpython-313.pyc and b/src/tasks/velocity/config/dog27/mdp/__pycache__/platform_training.cpython-313.pyc differ
+diff --git a/src/tasks/velocity/config/dog27/mdp/platform_training.py b/src/tasks/velocity/config/dog27/mdp/platform_training.py
+index b5b26a9..ba5cda5 100644
+--- a/src/tasks/velocity/config/dog27/mdp/platform_training.py
++++ b/src/tasks/velocity/config/dog27/mdp/platform_training.py
+@@ -9,11 +9,44 @@ from . import platform
+ 
+ 
+ class PlatformCommand(UniformVelocityCommand):
++    def __init__(self, cfg, env):
++        super().__init__(cfg, env)
++        self.course_episode = torch.zeros(env.num_envs, device=self.device, dtype=torch.bool)
++        self.course_speed = torch.zeros(env.num_envs, device=self.device)
++        self.departure_delay = torch.zeros_like(self.course_speed)
++        self._brake_step = -1
++        self._brake_mask = torch.zeros_like(self.course_episode)
++        for actuator in self.robot.actuators:
++            if hasattr(actuator, 'stop_mask'):
++                actuator.stop_mask = self._wheel_brake
++
++    def _wheel_brake(self):
++        step = self._env.common_step_counter
++        if step != self._brake_step:
++            self._brake_step = step
++            self._brake_mask = safe_idle_mask(
++                self._env, min_contacts=4, command=self.vel_command_b)
++        return self._brake_mask
++
+     def _resample_command(self, env_ids):
+         super()._resample_command(env_ids)
++        if self.cfg.course_fraction:
++            fresh = env_ids[self.command_counter[env_ids] == 0]
++            obstacle = platform.height(self._env)[fresh] > 0
++            sample = torch.rand(len(fresh), device=self.device) < self.cfg.course_fraction
++            self.course_episode[fresh] = obstacle & sample
++        dedicated = self.course_episode[env_ids]
++        ids = env_ids[dedicated]
++        self.time_left[ids] = self._env.max_episode_length_s + 1.
++        self.is_standing_env[ids] = False
++        self.vel_command_b[ids] = 0.
++        self.course_speed[ids] = torch.empty(len(ids), device=self.device).uniform_(.35, .65)
++        delay = platform.descent_mask(self._env)[ids] & (torch.rand(len(ids), device=self.device) < .4)
++        self.departure_delay[ids] = delay * torch.empty_like(self.course_speed[ids]).uniform_(2., 5.)
++        self.vel_command_b[ids, 0] = torch.where(delay, 0., self.course_speed[ids])
+         draw = torch.rand(len(env_ids), device=self.device)
+-        turning = ~self.is_standing_env[env_ids] & (draw < .25)
+-        lateral = ~self.is_standing_env[env_ids] & (draw >= .25) & (draw < .50)
++        turning = ~dedicated & ~self.is_standing_env[env_ids] & (draw < .25)
++        lateral = ~dedicated & ~self.is_standing_env[env_ids] & (draw >= .25) & (draw < .50)
+         for mask, axis, low, high in ((turning, 2, .25, .80), (lateral, 1, .10, .30)):
+             ids = env_ids[mask]
+             value = self.vel_command_b[ids, axis]
+@@ -22,8 +55,19 @@ class PlatformCommand(UniformVelocityCommand):
+             self.vel_command_b[ids, axis] = sign * torch.empty_like(value).uniform_(low, high)
+ 
+ 
++    def _update_command(self, env_ids=None):
++        super()._update_command(env_ids)
++        ids = slice(None) if env_ids is None else env_ids
++        elapsed = self._env.max_episode_length_s + 1. - self.time_left[ids]
++        forward = torch.where(elapsed >= self.departure_delay[ids], self.course_speed[ids], 0.)
++        self.vel_command_b[ids, 0] = torch.where(
++            self.course_episode[ids], forward, self.vel_command_b[ids, 0])
++
++
+ @dataclass(kw_only=True)
+ class PlatformCommandCfg(UniformVelocityCommandCfg):
++    course_fraction: float = 0.
++
+     def build(self, env):
+         return PlatformCommand(self, env)
+ 
+@@ -44,7 +88,7 @@ def maneuver_cost(env):
+ def descent_state(env):
+     if not hasattr(env, '_platform_descent'):
+         env._platform_descent = {k: torch.zeros(env.num_envs, device=env.device)
+-                                 for k in ('attempt','hold','done','pulse','best','progress','landing')}
++                                 for k in ('attempt','hold','done','pulse','best','progress','landing','edge_best','edge_progress','recovery_s','edge_seen','edge_pulse')}
+         env._platform_descent['step'] = -1
+     return env._platform_descent
+ 
+@@ -69,7 +113,7 @@ def reset(env, env_ids, **kwargs):
+         robot.write_root_link_pose_to_sim(pose, env_ids=ids)
+         robot.write_root_link_velocity_to_sim(robot.data.default_root_state[ids, 7:13], env_ids=ids)
+     s = descent_state(env)
+-    for k in ('attempt','hold','done','pulse','best','progress','landing'):
++    for k in ('attempt','hold','done','pulse','best','progress','landing','edge_best','edge_progress','recovery_s','edge_seen','edge_pulse'):
+         s[k][env_ids] = 0.
+ 
+ 
+@@ -93,7 +137,24 @@ def update_descent(env):
+     approach = active & toward & near & (s['done'] == 0)
+     s['attempt'][:] += approach * env.step_dt
+     attempted = active & (s['attempt'] > 0)
++    # A small independent bonus for making the first committed step.
++    over = floor[:, :2].any(1)
++    crossing = attempted & toward & (s['done'] == 0) & over
++    s['edge_pulse'][:] = (crossing & (s['edge_seen'] == 0)).float()
++    s['edge_seen'][:] = torch.maximum(s['edge_seen'], s['edge_pulse'])
++    # Guide front wheels over the edge while the rear still supports the body.
+     grounded = floor & (clearance.abs() < .06) & contact
++    rear_support = (contact[:, 2:] & (x[:, 2:] > platform.EDGE_X + .04)
++                    & ((clearance[:, 2:] - h[:, None]).abs() < .06)).any(1)
++    edge = ((platform.EDGE_X + .15 - x[:, :2]) / .25).clamp(0., 1.)
++    lower = ((h[:, None] - clearance[:, :2]) / h[:, None].clamp_min(.10)).clamp(0., 1.)
++    edge_value = (.55 * edge + .45 * lower * floor[:, :2]).mean(1)
++    vz = robot.data.root_link_lin_vel_w[:, 2]
++    controlled = (vz > -.9) & (-robot.data.projected_gravity_b[:, 2] > .8)
++    guided = attempted & toward & (s['done'] == 0) & rear_support & controlled
++    edge_best = torch.where(guided, torch.maximum(s['edge_best'], edge_value), s['edge_best'])
++    s['edge_progress'][:] = edge_best - s['edge_best']
++    s['edge_best'][:] = edge_best
+     progress = grounded.float().mean(1)
+     best = torch.where(attempted, torch.maximum(s['best'], progress), s['best'])
+     s['progress'][:] = best - s['best']
+@@ -102,31 +163,115 @@ def update_descent(env):
+     stable = attempted & grounded.all(1) & upright
+     s['hold'][:] = torch.where(stable, s['hold'] + 1., 0.)
+     s['pulse'][:] = ((s['hold'] >= round(.10/env.step_dt)) & (s['done']==0)).float()
+-    vz = robot.data.root_link_lin_vel_w[:, 2]
+     roll_pitch = robot.data.root_link_ang_vel_b[:, :2]
+-    s['landing'][:] = (attempted & (s['done']==0) & grounded.any(1)) * (
+-        (vz/.8).square() + roll_pitch.square().sum(1)).clamp(max=3.)
++    s['recovery_s'][:] = torch.where(s['pulse'] > 0, .30,
++                                    (s['recovery_s'] - env.step_dt).clamp_min(0.))
++    over_low_side = floor.any(1) & (clearance.min(1).values < h - .04)
++    landing_window = (attempted & (s['done'] == 0) & (over_low_side | grounded.any(1))) | (
++        s['recovery_s'] > 1e-6)
++    vertical = ((vz.abs() - .35).clamp_min(0.) / .8).square()
++    s['landing'][:] = landing_window * (vertical + roll_pitch.square().sum(1)).clamp(max=3.)
+     s['done'][:] = torch.maximum(s['done'], s['pulse'])
+     return s
+ 
+ 
+ def descent_reward(env):
+     s = update_descent(env)
+-    return (.60*s['progress'] + 2.*s['pulse'])/env.step_dt - .5*s['landing']
++    return (.12*s['edge_pulse'] + .15*s['edge_progress'] + .60*s['progress'] + 2.*s['pulse'])/env.step_dt - .5*s['landing']
+ 
+ 
+ def descended(env):
+     return update_descent(env)['done']
+ 
+ 
++def front_over_edge(env):
++    return update_descent(env)['edge_seen']
++
++
++def safe_idle_mask(env, min_contacts=3, command=None):
++    robot = env.scene['robot']
++    cmd = env.command_manager.get_command('twist') if command is None else command
++    idle = cmd[:, :2].norm(dim=1) + cmd[:, 2].abs() <= .02
++    h = platform.height(env)
++    wheel = robot.data.body_link_pos_w[:, platform.state(env)['wheel_ids']] - env.scene.env_origins[:, None]
++    x = wheel[:, :, 0]
++    contact = (env.scene['wheel_ground_contact'].data.found.reshape(env.num_envs,4,-1)>0).any(-1)
++    bottom = wheel[:, :, 2] - platform.WHEEL_RADIUS
++    safe_top = ((x > platform.EDGE_X + .20) & ((bottom - h[:, None]).abs() < .06)).all(1)
++    safe_floor = ((x < platform.EDGE_X - .20) & (bottom.abs() < .06)).all(1)
++    safe_xy = ((x > -2.75) & (x < 4.75) & (wheel[:, :, 1].abs() < 3.5)).all(1)
++    return idle & (contact.sum(1) >= min_contacts) & safe_xy & ((h == 0) | safe_top | safe_floor)
++
++
++def zero_command_yaw_cost(env):
++    """Keep a useful yaw gradient even when the body is already spinning."""
++    cmd = env.command_manager.get_command('twist')
++    idle = cmd[:, :2].norm(dim=1) + cmd[:, 2].abs() <= .02
++    yaw = env.scene['robot'].data.root_link_ang_vel_b[:, 2].abs()
++    scaled = yaw / .25
++    # Quadratic near zero, linear past .25 rad/s, continuous slope.
++    cost = torch.where(scaled <= 1., .5 * scaled.square(), scaled - .5)
++    log = env.extras.setdefault('log', {})
++    log['Still/yaw_speed_rad_s'] = (yaw * idle).sum() / idle.sum().clamp_min(1)
++    return idle * cost
++
++
++def safe_idle_pose_cost(env, asset_cfg):
++    robot = env.scene['robot']
++    delta = robot.data.joint_pos[:, asset_cfg.joint_ids] - robot.data.default_joint_pos[:, asset_cfg.joint_ids]
++    # Same measured-pose quadratic + L1 form as RunJump.
++    planar_speed = robot.data.root_link_lin_vel_b[:, :2].norm(dim=1)
++    yaw_speed = robot.data.root_link_ang_vel_b[:, 2].abs()
++    # Let braking take priority; restore pose pressure as body motion subsides.
++    fade = ((.20 - planar_speed) / .15).clamp(0., 1.) * ((.50 - yaw_speed) / .40).clamp(0., 1.)
++    fade = .25 + .75 * fade
++    safe = safe_idle_mask(env)
++    log = env.extras.setdefault('log', {})
++    log['Still/safe_pose_weight_mean'] = (safe * fade).sum() / safe.sum().clamp_min(1)
++    log['Still/safe_joint_mae_rad'] = (safe * delta.abs().mean(1)).sum() / safe.sum().clamp_min(1)
++    return safe * fade * (delta.square() + .05 * delta.abs()).sum(1)
++
++
++def safe_idle_wheel_target_cost(env, asset_cfg):
++    robot = env.scene['robot']
++    target = robot.data.joint_vel_target[:, asset_cfg.joint_ids] / 30.
++    return safe_idle_mask(env) * target.square().sum(1)
++
++
++def seed_ascent_curriculum(env, env_ids=None, descent_level=0, ascent_top_fraction=0.):
++    """Optional starting levels for a checkpoint already tested on 80 cm."""
++    del env_ids
++    terrain = env.scene.terrain
++    generator = terrain.cfg.terrain_generator
++    if generator.num_rows != platform.TEACHER_LEVELS or 'descent' not in generator.sub_terrains:
++        return
++    col = tuple(generator.sub_terrains).index('platform')
++    ids = (terrain.terrain_types == col).nonzero().flatten()
++    ids = ids[torch.randperm(len(ids), device=ids.device)]
++    # Skip the already-mastered low ascent curriculum while retaining a spread.
++    levels = terrain.terrain_levels
++    levels[ids] = 12  # 70 cm
++    levels[ids[:len(ids)//4]] = 10  # 60 cm
++    levels[ids[3*len(ids)//4:]] = 14  # 80 cm
++    if ascent_top_fraction:
++        levels[ids] = 3  # 25 cm
++        levels[ids[:round(ascent_top_fraction * len(ids))]] = platform.TEACHER_LEVELS - 1
++    terrain.env_origins[ids] = terrain.terrain_origins[levels[ids], terrain.terrain_types[ids]]
++    if descent_level:
++        down = platform.descent_mask(env).nonzero().flatten()
++        levels[down] = descent_level
++        terrain.env_origins[down] = terrain.terrain_origins[levels[down], terrain.terrain_types[down]]
++
++
+ def curriculum(env, env_ids):
+     up, down = platform.update(env), update_descent(env)
+     is_down = platform.descent_mask(env)
+     terrain = env.scene.terrain
+     before = terrain.terrain_levels[env_ids]
+-    success = torch.where(is_down[env_ids], down['done'][env_ids], up['done'][env_ids]) > 0
++    dedicated = env.command_manager.get_term('twist').course_episode[env_ids]
++    success = dedicated & (torch.where(is_down[env_ids], down['done'][env_ids], up['done'][env_ids]) > 0)
+     attempt = torch.where(is_down[env_ids], down['attempt'][env_ids], up['attempt'][env_ids])
+-    failure = ~success & (attempt >= .15)
++    failure = dedicated & ~success & (attempt >= .15)
+     wins = torch.where(success, up['wins'][env_ids]+1, torch.where(failure, 0., up['wins'][env_ids]))
+     losses = torch.where(failure, up['losses'][env_ids]+1, torch.where(success, 0., up['losses'][env_ids]))
+     top = terrain.cfg.terrain_generator.num_rows - 1
+@@ -142,6 +287,7 @@ def curriculum(env, env_ids):
+             f'{prefix}_mean_height_m': (h*mask).sum()/mask.sum().clamp_min(1),
+             f'{prefix}_max_height_m': (h*mask).max(),
+             f'{prefix}_level_100cm_fraction': ((h>=platform.TEACHER_MAX_HEIGHT-1.e-5)&mask).sum()/mask.sum().clamp_min(1),
++            f'{prefix}_dedicated_episodes': (dedicated&subset).sum().float(),
+             f'{prefix}_evaluated_episodes': count.float(),
+             f'{prefix}_success_rate': (success&subset).sum()/count.clamp_min(1),
+         })
+diff --git a/src/tasks/velocity/config/dog27/platform_env_cfg.py b/src/tasks/velocity/config/dog27/platform_env_cfg.py
+index d9ea2e6..66843d0 100644
+--- a/src/tasks/velocity/config/dog27/platform_env_cfg.py
++++ b/src/tasks/velocity/config/dog27/platform_env_cfg.py
+@@ -1,8 +1,16 @@
+ """Dog27 high-platform PPO Teacher."""
++import os
++from dataclasses import fields
++
++from src.tasks.jump.mdp.control import BrakedWheelActuatorCfg
++
++from mjlab.managers.event_manager import EventTermCfg
+ from mjlab.managers.curriculum_manager import CurriculumTermCfg
+ from mjlab.managers.metrics_manager import MetricsTermCfg
+ from mjlab.managers.observation_manager import ObservationTermCfg
+ from mjlab.managers.reward_manager import RewardTermCfg
++from mjlab.managers.scene_entity_config import SceneEntityCfg
++from src.assets.robots.dog27.dog27_constants import DOG27_LEG_JOINT_NAMES, DOG27_WHEEL_JOINT_NAMES
+ from mjlab.managers.termination_manager import TerminationTermCfg
+ from mjlab.terrains.terrain_generator import TerrainGeneratorCfg
+ 
+@@ -19,12 +27,12 @@ def dog27_platform_teacher_env_cfg(play=False, *, descent=False):
+         terrains = {key: platform.PlatformTerrainCfg(proportion=1., fixed_height=maximum)}
+     else:
+         terrains = {
+-            'platform': platform.PlatformTerrainCfg(proportion=.45, max_height=maximum),
+-            'descent': platform.PlatformTerrainCfg(proportion=.35, max_height=maximum),
+-            'flat': platform.PlatformTerrainCfg(proportion=.20, flat=True),
++            'platform': platform.PlatformTerrainCfg(proportion=.60, max_height=maximum),
++            'descent': platform.PlatformTerrainCfg(proportion=.25, max_height=maximum),
++            'flat': platform.PlatformTerrainCfg(proportion=.15, flat=True),
+         }
+     cfg.commands['twist'] = platform_training.PlatformCommandCfg(
+-        entity_name='robot', heading_command=False, rel_standing_envs=1. if play else .25,
++        entity_name='robot', heading_command=False, course_fraction=0. if play else .85, rel_standing_envs=1. if play else .25,
+         rel_forward_envs=0. if play else .65, resampling_time_range=(3., 6.),
+         ranges=platform_training.PlatformCommandCfg.Ranges(
+             lin_vel_x=(-.45, .75), lin_vel_y=(-.30, .30), ang_vel_z=(-.8, .8)))
+@@ -32,11 +40,25 @@ def dog27_platform_teacher_env_cfg(play=False, *, descent=False):
+         size=(8., 8.), num_rows=1 if play else platform.TEACHER_LEVELS,
+         num_cols=len(terrains), curriculum=True, color_scheme='none',
+         sub_terrains=terrains)
++    articulation = cfg.scene.entities['robot'].articulation
++    wheel_names = tuple(DOG27_WHEEL_JOINT_NAMES)
++    found = [a for a in articulation.actuators if tuple(a.target_names_expr) == wheel_names]
++    if len(found) != 1:
++        raise ValueError('Expected exactly one Dog27 wheel actuator group')
++    wheel = found[0]
++    brake = BrakedWheelActuatorCfg(**{f.name: getattr(wheel, f.name) for f in fields(wheel)})
++    articulation.actuators = tuple(brake if a is wheel else a for a in articulation.actuators)
+     scan = next(sensor for sensor in cfg.scene.sensors if sensor.name == 'terrain_scan')
+     grid = scan.pattern
+     scan.pattern = platform.RaisedPlatformScan(
+         size=grid.size, resolution=grid.resolution, direction=grid.direction)
+     scan.include_geom_groups = (0,)
++    cfg.events.pop('gap_resume_levels', None)
++    if not play and os.getenv('DOG27_PLATFORM_WARM_CURRICULUM') == '1':
++        cfg.events['platform_warm_levels'] = EventTermCfg(
++            func=platform_training.seed_ascent_curriculum, mode='startup',
++            params={'descent_level': int(os.getenv('DOG27_PLATFORM_DESCENT_START_LEVEL', '0')),
++                    'ascent_top_fraction': float(os.getenv('DOG27_PLATFORM_ASCENT_TOP_FRACTION', '0'))})
+     cfg.events['reset_base'].func = platform_training.reset
+     cfg.observations['critic'].terms.pop('gap_edges')
+     cfg.observations['critic'].terms['platform_edge'] = ObservationTermCfg(func=platform.edge_observation)
+@@ -44,6 +66,14 @@ def dog27_platform_teacher_env_cfg(play=False, *, descent=False):
+     cfg.rewards.pop('gap_landing_recovery')
+     cfg.rewards['platform_rear_ascent'] = RewardTermCfg(func=platform.rear_ascent_reward, weight=1.)
+     cfg.rewards['platform_descent'] = RewardTermCfg(func=platform_training.descent_reward, weight=1.)
++    cfg.rewards['platform_zero_command_yaw'] = RewardTermCfg(
++        func=platform_training.zero_command_yaw_cost, weight=-1.)
++    cfg.rewards['platform_safe_idle_pose'] = RewardTermCfg(
++        func=platform_training.safe_idle_pose_cost, weight=-12.,
++        params={'asset_cfg': SceneEntityCfg('robot', joint_names=DOG27_LEG_JOINT_NAMES)})
++    cfg.rewards['platform_safe_idle_wheel_target'] = RewardTermCfg(
++        func=platform_training.safe_idle_wheel_target_cost, weight=-2.,
++        params={'asset_cfg': SceneEntityCfg('robot', joint_names=DOG27_WHEEL_JOINT_NAMES)})
+     cfg.rewards['platform_pure_maneuver'] = RewardTermCfg(func=platform_training.maneuver_cost, weight=-.75)
+     cfg.rewards['platform_ascent'] = RewardTermCfg(func=platform.ascent_reward, weight=1.)
+     cfg.terminations.pop('gap_fall')
+@@ -55,6 +85,8 @@ def dog27_platform_teacher_env_cfg(play=False, *, descent=False):
+     cfg.metrics['platform_all_supported'] = MetricsTermCfg(func=platform.all_supported, reduce='last')
+     cfg.metrics['platform_stable_duration_s'] = MetricsTermCfg(func=platform.stable_duration, reduce='last')
+     cfg.metrics['platform_climbed'] = MetricsTermCfg(func=platform.completed, reduce='last')
++    cfg.metrics['platform_front_over_edge'] = MetricsTermCfg(
++        func=platform_training.front_over_edge, reduce='last')
+     cfg.metrics['platform_descended'] = MetricsTermCfg(func=platform_training.descended, reduce='last')
+     cfg.curriculum = {} if play else {'platform_height': CurriculumTermCfg(func=platform_training.curriculum)}
+     return cfg

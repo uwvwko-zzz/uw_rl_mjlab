@@ -1,0 +1,156 @@
+--- git commit ---
+36eb6dc2ac77ab49a787ba2a7c01f6c065150bc3
+
+
+--- git status ---
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   src/tasks/velocity/config/dog27/__pycache__/gap_env_cfg.cpython-313.pyc
+	modified:   src/tasks/velocity/config/dog27/mdp/__pycache__/gap.cpython-313.pyc
+	modified:   src/tasks/velocity/config/dog27/mdp/platform_training.py
+	modified:   src/tasks/velocity/config/dog27/platform_env_cfg.py
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	logs/rsl_rl/dog27_platform_teacher/2026-11-22_21-03-27_platform_specialized_smoke/
+
+no changes added to commit (use "git add" and/or "git commit -a") 
+
+
+--- git diff ---
+diff --git a/src/tasks/velocity/config/dog27/__pycache__/gap_env_cfg.cpython-313.pyc b/src/tasks/velocity/config/dog27/__pycache__/gap_env_cfg.cpython-313.pyc
+index b704e48..8614299 100644
+Binary files a/src/tasks/velocity/config/dog27/__pycache__/gap_env_cfg.cpython-313.pyc and b/src/tasks/velocity/config/dog27/__pycache__/gap_env_cfg.cpython-313.pyc differ
+diff --git a/src/tasks/velocity/config/dog27/mdp/__pycache__/gap.cpython-313.pyc b/src/tasks/velocity/config/dog27/mdp/__pycache__/gap.cpython-313.pyc
+index 15d83c5..8666826 100644
+Binary files a/src/tasks/velocity/config/dog27/mdp/__pycache__/gap.cpython-313.pyc and b/src/tasks/velocity/config/dog27/mdp/__pycache__/gap.cpython-313.pyc differ
+diff --git a/src/tasks/velocity/config/dog27/mdp/platform_training.py b/src/tasks/velocity/config/dog27/mdp/platform_training.py
+index b5b26a9..bac8c06 100644
+--- a/src/tasks/velocity/config/dog27/mdp/platform_training.py
++++ b/src/tasks/velocity/config/dog27/mdp/platform_training.py
+@@ -9,11 +9,26 @@ from . import platform
+ 
+ 
+ class PlatformCommand(UniformVelocityCommand):
++    def __init__(self, cfg, env):
++        super().__init__(cfg, env)
++        self.course_episode = torch.zeros(env.num_envs, device=self.device, dtype=torch.bool)
++
+     def _resample_command(self, env_ids):
+         super()._resample_command(env_ids)
++        if self.cfg.course_fraction:
++            fresh = env_ids[self.command_counter[env_ids] == 0]
++            obstacle = platform.height(self._env)[fresh] > 0
++            sample = torch.rand(len(fresh), device=self.device) < self.cfg.course_fraction
++            self.course_episode[fresh] = obstacle & sample
++        dedicated = self.course_episode[env_ids]
++        ids = env_ids[dedicated]
++        self.time_left[ids] = self._env.max_episode_length_s + 1.
++        self.is_standing_env[ids] = False
++        self.vel_command_b[ids] = 0.
++        self.vel_command_b[ids, 0] = torch.empty(len(ids), device=self.device).uniform_(.35, .65)
+         draw = torch.rand(len(env_ids), device=self.device)
+-        turning = ~self.is_standing_env[env_ids] & (draw < .25)
+-        lateral = ~self.is_standing_env[env_ids] & (draw >= .25) & (draw < .50)
++        turning = ~dedicated & ~self.is_standing_env[env_ids] & (draw < .25)
++        lateral = ~dedicated & ~self.is_standing_env[env_ids] & (draw >= .25) & (draw < .50)
+         for mask, axis, low, high in ((turning, 2, .25, .80), (lateral, 1, .10, .30)):
+             ids = env_ids[mask]
+             value = self.vel_command_b[ids, axis]
+@@ -24,6 +39,8 @@ class PlatformCommand(UniformVelocityCommand):
+ 
+ @dataclass(kw_only=True)
+ class PlatformCommandCfg(UniformVelocityCommandCfg):
++    course_fraction: float = 0.
++
+     def build(self, env):
+         return PlatformCommand(self, env)
+ 
+@@ -119,14 +136,33 @@ def descended(env):
+     return update_descent(env)['done']
+ 
+ 
++def seed_ascent_curriculum(env, env_ids=None):
++    """Optional starting levels for a checkpoint already tested on 80 cm."""
++    del env_ids
++    terrain = env.scene.terrain
++    generator = terrain.cfg.terrain_generator
++    if generator.num_rows != platform.TEACHER_LEVELS or 'descent' not in generator.sub_terrains:
++        return
++    col = tuple(generator.sub_terrains).index('platform')
++    ids = (terrain.terrain_types == col).nonzero().flatten()
++    ids = ids[torch.randperm(len(ids), device=ids.device)]
++    # Skip the already-mastered low ascent curriculum while retaining a spread.
++    levels = terrain.terrain_levels
++    levels[ids] = 12  # 70 cm
++    levels[ids[:len(ids)//4]] = 10  # 60 cm
++    levels[ids[3*len(ids)//4:]] = 14  # 80 cm
++    terrain.env_origins[ids] = terrain.terrain_origins[levels[ids], terrain.terrain_types[ids]]
++
++
+ def curriculum(env, env_ids):
+     up, down = platform.update(env), update_descent(env)
+     is_down = platform.descent_mask(env)
+     terrain = env.scene.terrain
+     before = terrain.terrain_levels[env_ids]
+-    success = torch.where(is_down[env_ids], down['done'][env_ids], up['done'][env_ids]) > 0
++    dedicated = env.command_manager.get_term('twist').course_episode[env_ids]
++    success = dedicated & (torch.where(is_down[env_ids], down['done'][env_ids], up['done'][env_ids]) > 0)
+     attempt = torch.where(is_down[env_ids], down['attempt'][env_ids], up['attempt'][env_ids])
+-    failure = ~success & (attempt >= .15)
++    failure = dedicated & ~success & (attempt >= .15)
+     wins = torch.where(success, up['wins'][env_ids]+1, torch.where(failure, 0., up['wins'][env_ids]))
+     losses = torch.where(failure, up['losses'][env_ids]+1, torch.where(success, 0., up['losses'][env_ids]))
+     top = terrain.cfg.terrain_generator.num_rows - 1
+@@ -142,6 +178,7 @@ def curriculum(env, env_ids):
+             f'{prefix}_mean_height_m': (h*mask).sum()/mask.sum().clamp_min(1),
+             f'{prefix}_max_height_m': (h*mask).max(),
+             f'{prefix}_level_100cm_fraction': ((h>=platform.TEACHER_MAX_HEIGHT-1.e-5)&mask).sum()/mask.sum().clamp_min(1),
++            f'{prefix}_dedicated_episodes': (dedicated&subset).sum().float(),
+             f'{prefix}_evaluated_episodes': count.float(),
+             f'{prefix}_success_rate': (success&subset).sum()/count.clamp_min(1),
+         })
+diff --git a/src/tasks/velocity/config/dog27/platform_env_cfg.py b/src/tasks/velocity/config/dog27/platform_env_cfg.py
+index d9ea2e6..11d6fc2 100644
+--- a/src/tasks/velocity/config/dog27/platform_env_cfg.py
++++ b/src/tasks/velocity/config/dog27/platform_env_cfg.py
+@@ -1,4 +1,7 @@
+ """Dog27 high-platform PPO Teacher."""
++import os
++
++from mjlab.managers.event_manager import EventTermCfg
+ from mjlab.managers.curriculum_manager import CurriculumTermCfg
+ from mjlab.managers.metrics_manager import MetricsTermCfg
+ from mjlab.managers.observation_manager import ObservationTermCfg
+@@ -19,12 +22,12 @@ def dog27_platform_teacher_env_cfg(play=False, *, descent=False):
+         terrains = {key: platform.PlatformTerrainCfg(proportion=1., fixed_height=maximum)}
+     else:
+         terrains = {
+-            'platform': platform.PlatformTerrainCfg(proportion=.45, max_height=maximum),
+-            'descent': platform.PlatformTerrainCfg(proportion=.35, max_height=maximum),
+-            'flat': platform.PlatformTerrainCfg(proportion=.20, flat=True),
++            'platform': platform.PlatformTerrainCfg(proportion=.60, max_height=maximum),
++            'descent': platform.PlatformTerrainCfg(proportion=.25, max_height=maximum),
++            'flat': platform.PlatformTerrainCfg(proportion=.15, flat=True),
+         }
+     cfg.commands['twist'] = platform_training.PlatformCommandCfg(
+-        entity_name='robot', heading_command=False, rel_standing_envs=1. if play else .25,
++        entity_name='robot', heading_command=False, course_fraction=0. if play else .85, rel_standing_envs=1. if play else .25,
+         rel_forward_envs=0. if play else .65, resampling_time_range=(3., 6.),
+         ranges=platform_training.PlatformCommandCfg.Ranges(
+             lin_vel_x=(-.45, .75), lin_vel_y=(-.30, .30), ang_vel_z=(-.8, .8)))
+@@ -37,6 +40,10 @@ def dog27_platform_teacher_env_cfg(play=False, *, descent=False):
+     scan.pattern = platform.RaisedPlatformScan(
+         size=grid.size, resolution=grid.resolution, direction=grid.direction)
+     scan.include_geom_groups = (0,)
++    cfg.events.pop('gap_resume_levels', None)
++    if not play and os.getenv('DOG27_PLATFORM_WARM_CURRICULUM') == '1':
++        cfg.events['platform_warm_levels'] = EventTermCfg(
++            func=platform_training.seed_ascent_curriculum, mode='startup')
+     cfg.events['reset_base'].func = platform_training.reset
+     cfg.observations['critic'].terms.pop('gap_edges')
+     cfg.observations['critic'].terms['platform_edge'] = ObservationTermCfg(func=platform.edge_observation)

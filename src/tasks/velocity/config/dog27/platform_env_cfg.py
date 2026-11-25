@@ -1,4 +1,7 @@
 """Dog27 high-platform PPO Teacher."""
+import os
+
+from mjlab.managers.event_manager import EventTermCfg
 from mjlab.managers.curriculum_manager import CurriculumTermCfg
 from mjlab.managers.metrics_manager import MetricsTermCfg
 from mjlab.managers.observation_manager import ObservationTermCfg
@@ -11,7 +14,7 @@ from .mdp import platform, platform_training
 
 
 def dog27_platform_teacher_env_cfg(play=False, *, descent=False):
-    # Share the command-following and zero-command configuration with Gap Teacher.
+    # Start from the Dog27 velocity baseline via the gap task preset.
     cfg = dog27_gap_teacher_env_cfg(play=play)
     maximum = platform.TEACHER_MAX_HEIGHT
     if play:
@@ -19,12 +22,12 @@ def dog27_platform_teacher_env_cfg(play=False, *, descent=False):
         terrains = {key: platform.PlatformTerrainCfg(proportion=1., fixed_height=maximum)}
     else:
         terrains = {
-            'platform': platform.PlatformTerrainCfg(proportion=.45, max_height=maximum),
-            'descent': platform.PlatformTerrainCfg(proportion=.35, max_height=maximum),
-            'flat': platform.PlatformTerrainCfg(proportion=.20, flat=True),
+            'platform': platform.PlatformTerrainCfg(proportion=.60, max_height=maximum),
+            'descent': platform.PlatformTerrainCfg(proportion=.25, max_height=maximum),
+            'flat': platform.PlatformTerrainCfg(proportion=.15, flat=True),
         }
     cfg.commands['twist'] = platform_training.PlatformCommandCfg(
-        entity_name='robot', heading_command=False, rel_standing_envs=1. if play else .25,
+        entity_name='robot', heading_command=False, course_fraction=0. if play else .85, rel_standing_envs=1. if play else .25,
         rel_forward_envs=0. if play else .65, resampling_time_range=(3., 6.),
         ranges=platform_training.PlatformCommandCfg.Ranges(
             lin_vel_x=(-.45, .75), lin_vel_y=(-.30, .30), ang_vel_z=(-.8, .8)))
@@ -37,11 +40,22 @@ def dog27_platform_teacher_env_cfg(play=False, *, descent=False):
     scan.pattern = platform.RaisedPlatformScan(
         size=grid.size, resolution=grid.resolution, direction=grid.direction)
     scan.include_geom_groups = (0,)
+    cfg.events.pop('gap_resume_levels', None)
+    if not play and os.getenv('DOG27_PLATFORM_WARM_CURRICULUM') == '1':
+        cfg.events['platform_warm_levels'] = EventTermCfg(
+            func=platform_training.seed_ascent_curriculum, mode='startup',
+            params={'descent_level': int(os.getenv('DOG27_PLATFORM_DESCENT_START_LEVEL', '0')),
+                    'ascent_top_fraction': float(os.getenv('DOG27_PLATFORM_ASCENT_TOP_FRACTION', '0'))})
     cfg.events['reset_base'].func = platform_training.reset
     cfg.observations['critic'].terms.pop('gap_edges')
     cfg.observations['critic'].terms['platform_edge'] = ObservationTermCfg(func=platform.edge_observation)
-    cfg.rewards.pop('gap_crossing')
-    cfg.rewards.pop('gap_landing_recovery')
+    for name in (
+        'gap_crossing', 'gap_landing_recovery',
+        'zero_command_leg_velocity', 'zero_command_wheel_velocity', 'zero_command_drift',
+    ):
+        cfg.rewards.pop(name)
+    cfg.rewards['body_orientation_l2'].func = platform_training.ascent_orientation_cost
+    cfg.rewards['body_ang_vel'].func = platform_training.ascent_angular_velocity_cost
     cfg.rewards['platform_rear_ascent'] = RewardTermCfg(func=platform.rear_ascent_reward, weight=1.)
     cfg.rewards['platform_descent'] = RewardTermCfg(func=platform_training.descent_reward, weight=1.)
     cfg.rewards['platform_pure_maneuver'] = RewardTermCfg(func=platform_training.maneuver_cost, weight=-.75)

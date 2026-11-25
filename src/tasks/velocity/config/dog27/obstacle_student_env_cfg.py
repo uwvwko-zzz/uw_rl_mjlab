@@ -30,14 +30,15 @@ def dog27_obstacle_student_env_cfg(play=False):
     platform_cfg = dog27_platform_teacher_env_cfg(play=play)
     vision = dog27_stones_vision_env_cfg(play=play)
     cfg.scene.terrain.terrain_generator = TerrainGeneratorCfg(
-        size=(8., 8.), num_rows=1 if play else platform.LEVELS, num_cols=3,
+        size=(8., 8.), num_rows=1 if play else platform.TEACHER_LEVELS, num_cols=3,
         curriculum=True, color_scheme='none', sub_terrains={
-            'gap': gap.GapTerrainCfg(proportion=.4, fixed_width=gap.MAX_WIDTH if play else None),
+            'gap': gap.GapTerrainCfg(proportion=.4, fixed_width=gap.TEACHER_MAX_WIDTH),
             'platform': platform.PlatformTerrainCfg(
-                proportion=.4, fixed_height=platform.MAX_HEIGHT if play else None),
+                proportion=.4, max_height=platform.TEACHER_MAX_HEIGHT,
+                fixed_height=platform.TEACHER_MAX_HEIGHT if play else None),
             'flat': gap.GapTerrainCfg(proportion=.2, flat=True),
         })
-    # Sample the full height/width range from the start; neither Teacher controls difficulty.
+    # Sample the full platform height range from the start; neither Teacher controls difficulty.
     cfg.scene.terrain.max_init_terrain_level = None
     cfg.curriculum = {}
     raised_scan = deepcopy(next(s for s in platform_cfg.scene.sensors if s.name == 'terrain_scan'))

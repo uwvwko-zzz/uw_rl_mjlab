@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import sys
 import time
+from copy import deepcopy
 from dataclasses import asdict
 from base64 import b64encode
 
@@ -16,6 +17,7 @@ import mujoco
 import torch
 from mjlab.envs import ManagerBasedRlEnv
 from mjlab.rl import RslRlVecEnvWrapper
+from runtime_control.runtime import DEFAULT_SCHEMA
 
 from sim2sim.dog27 import player as shared
 from sim2sim.dog27.depth_panel import DEPTH_HTML
@@ -48,7 +50,8 @@ def main():
                      forward_speed=.40)
 
 
-def run_keyboard_gui(env_cfg, agent, args, *, title, forward_speed, student=False):
+def run_keyboard_gui(env_cfg, agent, args, *, title, forward_speed, student=False,
+                     terrain_height_slider=None):
     env_cfg.scene.num_envs = 1
     device = args.device or ('cuda:0' if torch.cuda.is_available() else 'cpu')
     env = ManagerBasedRlEnv(cfg=env_cfg, device=device)
@@ -80,6 +83,19 @@ def run_keyboard_gui(env_cfg, agent, args, *, title, forward_speed, student=Fals
             render={'width': 960, 'height': 640, 'fps': 30},
         )
         config['runtime_ui'].update(camera_distance=2.8, camera_azimuth=105, camera_elevation=-25)
+        if terrain_height_slider is not None:
+            initial_height, height_levels = terrain_height_slider
+            heights = sorted(height_levels)
+            schema = deepcopy(DEFAULT_SCHEMA)
+            schema['commands'].append([
+                'terrain_height_cm', '台阶高度 (cm)', heights[0], heights[-1],
+                heights[1] - heights[0],
+            ])
+            config['runtime_parameter_schema'] = schema
+            config['runtime_parameters'] = {'terrain_height_cm': initial_height}
+            terrain = env.scene.terrain
+
+        active_height = None
         term = env.command_manager.get_term('twist')
         command = torch.zeros(3, device=device)
         # Apply the keyboard command before mjlab builds each policy observation.
@@ -91,7 +107,8 @@ def run_keyboard_gui(env_cfg, agent, args, *, title, forward_speed, student=Fals
                 runtime.panel.open_browser()
             print(f'[GUI] {runtime.panel.url} | W/S 前后 A/D 横移 Q/E 转向 | 松手归零', flush=True)
             with torch.inference_mode():
-                obs, _ = vec.reset()
+                if terrain_height_slider is None:
+                    obs, _ = vec.reset()
                 deadline = time.monotonic()
                 next_depth = deadline
                 while runtime.is_running():
@@ -102,7 +119,20 @@ def run_keyboard_gui(env_cfg, agent, args, *, title, forward_speed, student=Fals
                     command[:] = torch.tensor(
                         [max(low, min(high, v)) for v, (low, high) in zip(values, limits)],
                         device=device)
-                    if runtime.consume_reset():
+                    reset = runtime.consume_reset()
+                    if terrain_height_slider is not None:
+                        with runtime.panel.lock:
+                            requested = runtime.panel.state['terrain_height_cm']
+                            height = min(heights, key=lambda cm: abs(cm - requested))
+                            runtime.panel.state['terrain_height_cm'] = height
+                        if height != active_height:
+                            terrain.terrain_levels.fill_(height_levels[height])
+                            terrain.env_origins[:] = terrain.terrain_origins[
+                                terrain.terrain_levels, terrain.terrain_types]
+                            active_height = height
+                            reset = True
+                            print(f'[地形] 台阶高度 {height:g} cm', flush=True)
+                    if reset:
                         with runtime.panel.lock:
                             runtime.panel.pressed_keys.clear()
                         command.zero_()
