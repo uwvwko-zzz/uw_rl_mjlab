@@ -1,2 +1,3 @@
-generated/
+generated/*
+!generated/visual_course/
 __pycache__/

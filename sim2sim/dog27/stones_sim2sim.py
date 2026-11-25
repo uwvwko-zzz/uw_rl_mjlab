@@ -12,10 +12,10 @@ from src.assets.robots.dog27.stones_vision import (
     DEPTH_NEAR,DEPTH_FAR,DEPTH_HISTORY_LAGS,camera_quat,stone_layout)
 
 
-def add_depth_camera(robot, *, pos=CAMERA_POS, quat=None, fovy=CAMERA_FOVY):
+def add_depth_camera(robot, *, pos=CAMERA_POS, quat=None, fovy=CAMERA_FOVY, name=CAMERA_NAME):
     import xml.etree.ElementTree as ET
     tree=ET.parse(robot);body=tree.getroot().find(".//body[@name='base_link']")
-    ET.SubElement(body,'camera',name=CAMERA_NAME,pos=' '.join(map(str,pos)),
+    ET.SubElement(body,'camera',name=name,pos=' '.join(map(str,pos)),
                   quat=' '.join(map(str,camera_quat() if quat is None else quat)),fovy=str(fovy))
     tree.write(robot,encoding='utf-8',xml_declaration=True)
 
@@ -39,7 +39,7 @@ def build_scene(output,difficulty=1.):
 
 class VisionPlayer(shared.Player):
     def __init__(self, model, policy, spawn, *, contract=VISION_CONTRACT,
-                 camera_pos=CAMERA_POS, camera_quat_wxyz=None, camera_fovy=CAMERA_FOVY):
+                 camera_pos=CAMERA_POS, camera_quat_wxyz=None, camera_fovy=CAMERA_FOVY, camera_name=CAMERA_NAME):
         super().__init__(model,None,spawn)
         options=ort.SessionOptions();options.intra_op_num_threads=options.inter_op_num_threads=1
         session=ort.InferenceSession(str(policy),sess_options=options,providers=['CPUExecutionProvider'])
@@ -69,6 +69,7 @@ class VisionPlayer(shared.Player):
         self.input_name='obs';self.output_name=session.get_outputs()[0].name
         self.frame=np.ones((1,len(self.depth_lags),CAMERA_HEIGHT,CAMERA_WIDTH),np.float32)
         self.depth_history=[]
+        self.camera_name=camera_name
         owner=self
         class DepthSession:
             def run(self,outputs,inputs):return session.run(outputs,{**inputs,'depth':owner.frame})
@@ -79,7 +80,7 @@ class VisionPlayer(shared.Player):
         self.depth_history=[]
 
     def step(self,command,runtime=None,state=None):
-        self.renderer.update_scene(self.data,camera=CAMERA_NAME,scene_option=self.option)
+        self.renderer.update_scene(self.data,camera=self.camera_name,scene_option=self.option)
         depth=self.renderer.render()
         depth=np.where(np.isfinite(depth)&(depth>0),depth,DEPTH_FAR)
         image=(np.clip(depth,DEPTH_NEAR,DEPTH_FAR)/DEPTH_FAR).astype(np.float32)

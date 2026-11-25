@@ -6,6 +6,7 @@ from base64 import b64encode
 from dataclasses import dataclass
 import errno
 import hashlib
+import json
 from pathlib import Path
 import time
 
@@ -18,9 +19,12 @@ from sim2sim.dog27.jump_player import RunJumpPlayer, validate_metadata
 from sim2sim.dog27.stones_sim2sim import VisionPlayer, add_depth_camera
 from src.assets.robots.dog27.stones_vision import CAMERA_HEIGHT, CAMERA_WIDTH, DEPTH_HISTORY_LAGS, VISION_CONTRACT
 from src.assets.robots.dog27.jump import CONTRACT, JumpSettings
+from src.assets.robots.dog27 import gap_platform_vision
 
 HERE = Path(__file__).resolve().parent
 MAP = 'rc27_obstacle'
+VISUAL_MAP = 'visual_course'
+GAP_PLATFORM_CAMERA = 'gap_platform_depth'
 # start_2: 0.36 m ramp-top platform, facing the stairs along world +X.
 # Keep 0.50 m robot spawn clearance above the platform, as on flat ground.
 DEFAULT_SPAWN = (-5.95, -1.90, .86, 0.)
@@ -45,6 +49,8 @@ class Policy:
             name = str(self.path)
         if self.contract == VISION_CONTRACT:
             return f"{name} [梅花桩视觉]"
+        if self.contract == gap_platform_vision.VISION_CONTRACT:
+            return f"{name} [高台／沟壑视觉]"
         kind = "跑跳" if self.contract == CONTRACT else (
             "无相位移动" if self.inputs == 265 else ("站立/低趴" if self.inputs == 285 else "普通移动"))
         return f'{name} [{kind}]'
@@ -58,13 +64,14 @@ def inspect_policy(path):
     session = shared.ort.InferenceSession(str(path), sess_options=options,
                                          providers=['CPUExecutionProvider'])
     meta = session.get_modelmeta().custom_metadata_map
-    if meta.get('policy_contract') == VISION_CONTRACT:
+    contract = meta.get('policy_contract')
+    if contract in (VISION_CONTRACT, gap_platform_vision.VISION_CONTRACT):
         inputs = {i.name: i.shape for i in session.get_inputs()}
         if (inputs != {'obs': [1, 265],
                        'depth': [1, len(DEPTH_HISTORY_LAGS), CAMERA_HEIGHT, CAMERA_WIDTH]}
                 or session.get_outputs()[0].shape != [1, 16]):
-            raise ValueError('梅花桩模型需要 265 维本体观测和 4 帧深度图')
-        return Policy(path, 265, VISION_CONTRACT)
+            raise ValueError('视觉模型需要 265 维本体观测和 4 帧深度图')
+        return Policy(path, 265, contract)
     if len(session.get_inputs()) != 1:
         raise ValueError('不支持的 ONNX 输入协议')
     inp, out = session.get_inputs()[0], session.get_outputs()[0]
@@ -230,7 +237,6 @@ MODEL_UI = r'''
 <p id="rc27-status"></p><p id="rc27-error" style="color:#ffae9b"></p>
 <p class="keys">原地切换模型，保留物理状态并清空策略历史。数字键切换模型，P 切换站立/低趴，J 单次跳跃（跑跳模型）；映射来自 config/dog27.yaml。</p></section>
 <script>
-document.getElementById('maprow').hidden=true;
 const rcSelect=document.getElementById('rc27-select');
 let rcSignature='',rcPending=false;
 rcSelect.onchange=async()=>{
@@ -274,6 +280,13 @@ def extend_panel(runtime):
 def load_player(model, policy, spawn):
     if policy.contract == VISION_CONTRACT:
         return VisionPlayer(model, policy.path, spawn)
+    if policy.contract == gap_platform_vision.VISION_CONTRACT:
+        return VisionPlayer(
+            model, policy.path, spawn, contract=policy.contract,
+            camera_pos=gap_platform_vision.CAMERA_POS,
+            camera_quat_wxyz=gap_platform_vision.CAMERA_QUAT,
+            camera_fovy=gap_platform_vision.CAMERA_FOVY, camera_name=GAP_PLATFORM_CAMERA,
+        )
     if policy.contract == CONTRACT:
         return RunJumpPlayer(model, policy.path, spawn)
     if policy.inputs == 285:
@@ -299,7 +312,7 @@ def switch_player(model, policy, spawn, previous):
 
 
 def effective_command(player, command):
-    if isinstance(player, VisionPlayer):
+    if isinstance(player, VisionPlayer) and player.camera_name != GAP_PLATFORM_CAMERA:
         return np.array([.25, 0., 0.], dtype=np.float32)
     command = np.asarray(command, dtype=np.float32).copy()
     if isinstance(player, PosturePlayer) and (player.mode or player.blend > .01):
@@ -341,11 +354,26 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     shared.prepare_robot(output/'dog27.xml')
     add_depth_camera(output/'dog27.xml')
+    add_depth_camera(
+        output/'dog27.xml', name=GAP_PLATFORM_CAMERA, pos=gap_platform_vision.CAMERA_POS,
+        quat=gap_platform_vision.CAMERA_QUAT, fovy=gap_platform_vision.CAMERA_FOVY,
+    )
     course = shared.rc27_obstacle_map(output/'rc27_obstacle.xml')
-    scene = shared.compose_scene(output/'dog27.xml', {MAP:course}, output/'scene.xml',
+    map_specs = {MAP: course}
+    map_labels = {MAP: '27RC 障碍赛'}
+    spawns = {MAP: tuple(args.spawn)}
+    if not args.headless:
+        visual = output/VISUAL_MAP
+        metadata = json.loads((visual/'scene.json').read_text(encoding='utf-8'))
+        qw, qx, qy, qz = metadata['spawn_quaternion']
+        yaw = np.arctan2(2*(qw*qz + qx*qy), 1 - 2*(qy*qy + qz*qz))
+        spawns[VISUAL_MAP] = (*metadata['spawn_position'], yaw)
+        map_specs[VISUAL_MAP] = shared.MapSpec(visual/'terrain.xml', minimum_box_half_thickness=0.)
+        map_labels[VISUAL_MAP] = '视觉障碍场（Visual Course）'
+    scene = shared.compose_scene(output/'dog27.xml', map_specs, output/'scene.xml',
                                  robot_body_name='base_link', minimum_box_half_thickness=0.)
     model = shared.mujoco.MjModel.from_xml_path(str(scene))
-    spawn = tuple(args.spawn)
+    spawn = spawns[MAP]
     player = load_player(model, initial, spawn)
     active, error, runtime = initial, '', None
     print(f'[map] 27RC 障碍赛\n[policy] {active.path} ({active.inputs} inputs)', flush=True)
@@ -353,8 +381,11 @@ def main():
         x,y,z,yaw = spawn
         q = [np.cos(yaw/2),0.,0.,np.sin(yaw/2)]
         config = shared.make_runtime_config(
-            gui=True, title='Dog27 · 27RC 障碍赛模型测试', maps={MAP:'27RC 障碍赛'},
-            map_spawns={MAP:{'position':[x,y,z],'quaternion':q}},
+            gui=True, title='Dog27 · 27RC 障碍赛模型测试', maps=map_labels,
+            map_spawns={
+                name: {'position': pose[:3], 'quaternion': [np.cos(pose[3]/2), 0., 0., np.sin(pose[3]/2)]}
+                for name, pose in spawns.items()
+            },
             kp=80., kd=2., torque_limit=60., initial_position=[x,y,z], initial_quaternion=q,
             command=(.4,.2,.5,.4), port=args.gui_port, open_browser=False,
             render={'width':960,'height':720,'fps':30},
@@ -363,13 +394,15 @@ def main():
         config['runtime_parameter_schema']['commands'] = config['runtime_parameter_schema']['commands'][:3]
         apply_slider_settings(config, args.config)
         try:
-            runtime = shared.RuntimeControl(config, map_names=[MAP], base_body_name='base_link')
+            runtime = shared.RuntimeControl(config, map_names=list(map_specs), base_body_name='base_link')
         except OSError as exc:
             if getattr(exc.__cause__ or exc, 'errno', None) != errno.EADDRINUSE:
                 raise
             print(f'[GUI] 端口 {args.gui_port} 已占用，改由系统分配空闲端口', flush=True)
             config['runtime_ui']['port'] = 0
-            runtime = shared.RuntimeControl(config, map_names=[MAP], base_body_name='base_link')
+            runtime = shared.RuntimeControl(config, map_names=list(map_specs), base_body_name='base_link')
+        active_map = None
+        original_geom_groups = model.geom_group.copy()
         extend_panel(runtime)
         print(f'[GUI] {runtime.panel.url} | W/S 前后 A/D 横移 Q/E 转向 | 下拉框切换模型', flush=True)
         if not args.no_open_browser:
@@ -387,7 +420,8 @@ def main():
             'command':[round(float(v),2) for v in command],'error':error,
         }
         if isinstance(player, VisionPlayer):
-            info['mode'] = '梅花桩自动通行'
+            info['mode'] = ('高台／沟壑视觉 · 键盘控制' if player.camera_name == GAP_PLATFORM_CAMERA
+                            else '梅花桩自动通行')
             gray = np.uint8(255 * np.clip((.65 - player.frame[0, 0]) / .55, 0., 1.))
             info['depth'] = b64encode(gray.tobytes()).decode('ascii')
         with runtime.panel.lock:
@@ -408,6 +442,14 @@ def main():
                 if runtime:
                     runtime.update_command()
                     state = runtime.runtime_control(model,player.data)
+                    if runtime.maps.active_map != active_map:
+                        active_map = runtime.maps.active_map
+                        spawn = spawns[active_map]
+                        player.spawn = spawn
+                        for name, group in runtime.maps.groups.items():
+                            ids = group['ids']
+                            model.geom_group[ids] = original_geom_groups[ids] if name == active_map else 5
+                        print(f'[spawn] {active_map} {spawn}', flush=True)
                     actions = runtime.consume_actions()
                     if runtime.consume_reset():
                         player.reset()

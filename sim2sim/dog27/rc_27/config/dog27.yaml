@@ -45,3 +45,6 @@ models:
   "6":
     name: 梅花桩
     policy: /home/uwvwko/桌面/uw_rl_mjlab/logs/dog_27/vision/stones_2000.onnx
+  "7":
+    name: 高墙沟壑
+    policy: /home/uwvwko/桌面/uw_rl_mjlab/artifacts/dog27_gap_platform_student/gap80_platform100/model_1400.onnx
