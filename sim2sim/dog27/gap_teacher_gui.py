@@ -18,6 +18,7 @@ import torch
 from mjlab.envs import ManagerBasedRlEnv
 from mjlab.rl import RslRlVecEnvWrapper
 from runtime_control.runtime import DEFAULT_SCHEMA
+from runtime_control import ActionSpec
 
 from sim2sim.dog27 import player as shared
 from sim2sim.dog27.depth_panel import DEPTH_HTML
@@ -51,7 +52,8 @@ def main():
 
 
 def run_keyboard_gui(env_cfg, agent, args, *, title, forward_speed, student=False,
-                     terrain_height_slider=None):
+                     terrain_height_slider=None, posture_toggle: ActionSpec | None = None,
+                     longitudinal_limit: float | None = None):
     env_cfg.scene.num_envs = 1
     device = args.device or ('cuda:0' if torch.cuda.is_available() else 'cpu')
     env = ManagerBasedRlEnv(cfg=env_cfg, device=device)
@@ -81,22 +83,34 @@ def run_keyboard_gui(env_cfg, agent, args, *, title, forward_speed, student=Fals
             initial_position=(0., 0., .5), command=(forward_speed, .25, .60, .4),
             port=port, open_browser=False,
             render={'width': 960, 'height': 640, 'fps': 30},
+            **({'actions': [posture_toggle]} if posture_toggle else {}),
         )
         config['runtime_ui'].update(camera_distance=2.8, camera_azimuth=105, camera_elevation=-25)
+        longitudinal_range = (-.45, .75)
+        schema = None
+        if longitudinal_limit is not None or terrain_height_slider is not None:
+            schema = deepcopy(DEFAULT_SCHEMA)
+        if longitudinal_limit is not None:
+            longitudinal_range = (-longitudinal_limit, longitudinal_limit)
+            next(row for row in schema['commands'] if row[0] == 'linear_x')[3] = longitudinal_limit
         if terrain_height_slider is not None:
             initial_height, height_levels = terrain_height_slider
             heights = sorted(height_levels)
-            schema = deepcopy(DEFAULT_SCHEMA)
             schema['commands'].append([
                 'terrain_height_cm', '台阶高度 (cm)', heights[0], heights[-1],
                 heights[1] - heights[0],
             ])
-            config['runtime_parameter_schema'] = schema
             config['runtime_parameters'] = {'terrain_height_cm': initial_height}
             terrain = env.scene.terrain
+        if schema is not None:
+            config['runtime_parameter_schema'] = schema
 
         active_height = None
         term = env.command_manager.get_term('twist')
+        posture = env.command_manager.get_term('posture') if posture_toggle else None
+        mode = 0
+        if posture is not None:
+            posture.set_mode(mode)
         command = torch.zeros(3, device=device)
         # Apply the keyboard command before mjlab builds each policy observation.
         term._update_command = lambda *_a, **_kw: term.vel_command_b.copy_(command)
@@ -105,7 +119,8 @@ def run_keyboard_gui(env_cfg, agent, args, *, title, forward_speed, student=Fals
                 runtime.panel.html += DEPTH_HTML
             if not args.no_open_browser:
                 runtime.panel.open_browser()
-            print(f'[GUI] {runtime.panel.url} | W/S 前后 A/D 横移 Q/E 转向 | 松手归零', flush=True)
+            shortcut = f' | {posture_toggle.shortcut.upper()} {posture_toggle.label}' if posture_toggle else ''
+            print(f'[GUI] {runtime.panel.url} | W/S 前后 A/D 横移 Q/E 转向 | 松手归零{shortcut}', flush=True)
             with torch.inference_mode():
                 if terrain_height_slider is None:
                     obs, _ = vec.reset()
@@ -115,11 +130,15 @@ def run_keyboard_gui(env_cfg, agent, args, *, title, forward_speed, student=Fals
                     runtime.update_command()
                     c = config['command']
                     values = (c['linear_x'], c['linear_y'], c['yaw'])
-                    limits = ((-.45, .75), (-.30, .30), (-.80, .80))
+                    limits = (longitudinal_range, (-.30, .30), (-.80, .80))
                     command[:] = torch.tensor(
                         [max(low, min(high, v)) for v, (low, high) in zip(values, limits)],
                         device=device)
                     reset = runtime.consume_reset()
+                    if posture_toggle and posture_toggle.key in runtime.consume_actions():
+                        mode = 1 - mode
+                        posture.set_mode(mode)
+                        print(f'[姿态] {"双后轮站立" if mode else "四轮站立"}', flush=True)
                     if terrain_height_slider is not None:
                         with runtime.panel.lock:
                             requested = runtime.panel.state['terrain_height_cm']
@@ -136,6 +155,9 @@ def run_keyboard_gui(env_cfg, agent, args, *, title, forward_speed, student=Fals
                         with runtime.panel.lock:
                             runtime.panel.pressed_keys.clear()
                         command.zero_()
+                        if posture is not None:
+                            mode = 0
+                            posture.set_mode(mode)
                         obs, _ = vec.reset()
                     obs, _, _, _ = vec.step(policy(obs))
                     data.qpos[:] = env.sim.data.qpos[0].cpu().numpy()

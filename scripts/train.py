@@ -27,6 +27,7 @@ class TrainConfig:
   env: ManagerBasedRlEnvCfg
   agent: RslRlBaseRunnerCfg
   motion_file: str | None = None
+  init_checkpoint: Path | None = None
   video: bool = False
   video_length: int = 200
   video_interval: int = 2000
@@ -294,6 +295,13 @@ def run_train(task_id: str, cfg: TrainConfig, log_dir: Path) -> None:
   runner = runner_cls(env, agent_cfg, str(log_dir), device, **runner_kwargs)
 
   runner.add_git_repo_to_log(__file__)
+  if cfg.init_checkpoint is not None:
+    print(f"[INFO] Initializing actor and critic from {cfg.init_checkpoint}")
+    runner.load(
+      str(cfg.init_checkpoint),
+      load_cfg={"actor": True, "critic": True},
+      map_location=device,
+    )
   if resume_path is not None:
     print(f"[INFO]: Loading model checkpoint from: {resume_path}")
     runner.load(str(resume_path))
@@ -312,6 +320,12 @@ def run_train(task_id: str, cfg: TrainConfig, log_dir: Path) -> None:
 
 def launch_training(task_id: str, args: TrainConfig | None = None):
   args = args or TrainConfig.from_task(task_id)
+
+  if args.init_checkpoint is not None:
+    if args.agent.resume:
+      raise ValueError("--init-checkpoint and --agent.resume are mutually exclusive")
+    if not args.init_checkpoint.is_file():
+      raise FileNotFoundError(args.init_checkpoint)
 
   # Create log directory once before launching workers.
   log_base = Path("logs") / "rsl_rl"

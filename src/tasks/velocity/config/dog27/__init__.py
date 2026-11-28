@@ -134,3 +134,98 @@ register_mjlab_task(
   rl_cfg=dog27_recovery_runner_cfg(),
   runner_cls=VelocityOnPolicyRunner,
 )
+
+from .backflip_env_cfg import dog27_backflip_env_cfg, dog27_backflip_runner_cfg
+
+register_mjlab_task(
+  task_id="Dog27-Backflip",
+  env_cfg=dog27_backflip_env_cfg(),
+  play_env_cfg=dog27_backflip_env_cfg(play=True),
+  rl_cfg=dog27_backflip_runner_cfg(),
+  runner_cls=VelocityOnPolicyRunner,
+)
+
+from .backflip_reference_env_cfg import dog27_backflip_reference_env_cfg, dog27_backflip_reference_runner_cfg
+
+register_mjlab_task(
+  task_id="Dog27-Backflip-Reference",
+  env_cfg=dog27_backflip_reference_env_cfg(),
+  play_env_cfg=dog27_backflip_reference_env_cfg(play=True),
+  rl_cfg=dog27_backflip_reference_runner_cfg(),
+  runner_cls=VelocityOnPolicyRunner,
+)
+
+def _backflip_pitch14_runner_cfg():
+  cfg = dog27_backflip_runner_cfg()
+  cfg.experiment_name = "dog27_backflip_pitch14"
+  cfg.algorithm.learning_rate = 1e-4
+  cfg.algorithm.schedule = "fixed"
+  return cfg
+
+
+register_mjlab_task(
+  task_id="Dog27-Backflip-Pitch14",
+  env_cfg=dog27_backflip_env_cfg(pitch14=True),
+  play_env_cfg=dog27_backflip_env_cfg(play=True, pitch14=True),
+  rl_cfg=_backflip_pitch14_runner_cfg(),
+  runner_cls=VelocityOnPolicyRunner,
+)
+
+from .backflip_uw_takeoff_env_cfg import dog27_uw_takeoff_env_cfg, dog27_uw_takeoff_runner_cfg
+
+register_mjlab_task(
+  task_id="Dog27-Backflip-UwTakeoff",
+  env_cfg=dog27_uw_takeoff_env_cfg(),
+  play_env_cfg=dog27_uw_takeoff_env_cfg(play=True),
+  rl_cfg=dog27_uw_takeoff_runner_cfg(),
+  runner_cls=VelocityOnPolicyRunner,
+)
+
+register_mjlab_task(
+  task_id="Dog27-Backflip-UwTakeoff-Continue",
+  env_cfg=dog27_uw_takeoff_env_cfg(variant="continue"),
+  play_env_cfg=dog27_uw_takeoff_env_cfg(play=True, variant="continue"),
+  rl_cfg=dog27_uw_takeoff_runner_cfg(variant="continue"),
+  runner_cls=VelocityOnPolicyRunner,
+)
+
+register_mjlab_task(
+  task_id="Dog27-Backflip-UwTakeoff-From0",
+  env_cfg=dog27_uw_takeoff_env_cfg(variant="from0"),
+  play_env_cfg=dog27_uw_takeoff_env_cfg(play=True, variant="from0"),
+  rl_cfg=dog27_uw_takeoff_runner_cfg(variant="from0"),
+  runner_cls=VelocityOnPolicyRunner,
+)
+
+register_mjlab_task(
+  task_id="Dog27-Backflip-UwTakeoff-Airborne",
+  env_cfg=dog27_uw_takeoff_env_cfg(variant="airborne"),
+  play_env_cfg=dog27_uw_takeoff_env_cfg(play=True, variant="airborne"),
+  rl_cfg=dog27_uw_takeoff_runner_cfg(variant="airborne"),
+  runner_cls=VelocityOnPolicyRunner,
+)
+
+from .backflip_mimic_env_cfg import (
+  Dog27MimicRunner,
+  dog27_backflip_mimic_env_cfg,
+  dog27_backflip_mimic_runner_cfg,
+)
+
+for task_id in ("dog27_go2w_mimic_backflip", "Dog27-Backflip-Mimic"):
+  register_mjlab_task(
+    task_id=task_id,
+    env_cfg=dog27_backflip_mimic_env_cfg(),
+    play_env_cfg=dog27_backflip_mimic_env_cfg(play=True),
+    rl_cfg=dog27_backflip_mimic_runner_cfg(),
+    runner_cls=Dog27MimicRunner,
+  )
+
+from .biped_env_cfg import dog27_biped_env_cfg, dog27_biped_runner_cfg
+
+register_mjlab_task(
+  task_id="Dog27-Biped",
+  env_cfg=dog27_biped_env_cfg(),
+  play_env_cfg=dog27_biped_env_cfg(play=True),
+  rl_cfg=dog27_biped_runner_cfg(),
+  runner_cls=VelocityOnPolicyRunner,
+)

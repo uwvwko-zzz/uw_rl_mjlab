@@ -23,6 +23,9 @@ SETTLE_S = .30
 
 @dataclass(kw_only=True)
 class RecoveryPositionActionCfg(mdp.JointPositionActionCfg):
+    target_speed: float = TARGET_SPEED
+    settle_s: float = SETTLE_S
+
     def build(self, env):
         return RecoveryPositionAction(self, env)
 
@@ -38,6 +41,9 @@ class RecoveryPositionAction(mdp.JointPositionAction):
         self._safe_target[env_ids] = self._offset[env_ids]
         self.target_velocity[env_ids] = 0.
 
+    def target_speed_limit(self):
+        return self.cfg.target_speed
+
     def process_actions(self, actions):
         super().process_actions(actions.clamp(-1., 1.))
         measured = self._entity.data.joint_pos[:, self.target_ids]
@@ -45,8 +51,8 @@ class RecoveryPositionAction(mdp.JointPositionAction):
         age = self._env.episode_length_buf[:, None]
         previous = torch.where(age == 0, measured, self._safe_target)
         goal = self._processed_actions.clamp(limits[..., 0], limits[..., 1])
-        goal = torch.where(age * self._env.step_dt < SETTLE_S, measured, goal)
-        delta = TARGET_SPEED * self._env.step_dt
+        goal = torch.where(age * self._env.step_dt < self.cfg.settle_s, measured, goal)
+        delta = self.target_speed_limit() * self._env.step_dt
         change = (goal - previous).clamp(-delta, delta)
         self._safe_target[:] = previous + change
         self.target_velocity[:] = change / self._env.step_dt
