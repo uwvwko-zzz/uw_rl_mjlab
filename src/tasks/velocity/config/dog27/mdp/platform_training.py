@@ -35,6 +35,9 @@ class PlatformCommand(UniformVelocityCommand):
         draw = torch.rand(len(env_ids), device=self.device)
         turning = ~dedicated & ~self.is_standing_env[env_ids] & (draw < .25)
         lateral = ~dedicated & ~self.is_standing_env[env_ids] & (draw >= .25) & (draw < .50)
+        if self.cfg.single_axis_movement:
+            longitudinal = env_ids[~dedicated & ~self.is_standing_env[env_ids] & (draw >= .50)]
+            self.vel_command_b[longitudinal, 1:] = 0.
         for mask, axis, low, high in ((turning, 2, .25, .80), (lateral, 1, .10, .30)):
             ids = env_ids[mask]
             value = self.vel_command_b[ids, axis]
@@ -55,6 +58,7 @@ class PlatformCommand(UniformVelocityCommand):
 @dataclass(kw_only=True)
 class PlatformCommandCfg(UniformVelocityCommandCfg):
     course_fraction: float = 0.
+    single_axis_movement: bool = False
 
     def build(self, env):
         return PlatformCommand(self, env)
@@ -71,6 +75,21 @@ def maneuver_cost(env):
     turn_error = (vx / .20).square() + (vy / .20).square() + ((wz-yaw) / .40).square()
     side_error = (vx / .20).square() + ((vy-y) / .18).square() + (wz / .40).square()
     return turn * turn_error.clamp(max=4.) + side * side_error.clamp(max=4.)
+
+
+def straight_ascent_cost(env):
+    """Keep a straight-forward command pointed into the platform face."""
+    robot = env.scene['robot'].data
+    vx, vy, yaw = env.command_manager.get_command('twist').unbind(1)
+    straight = (vx > .10) & (vy.abs() < .04) & (yaw.abs() < .08)
+    x = robot.root_link_pos_w[:, 0] - env.scene.env_origins[:, 0]
+    state = platform.update(env)
+    approach = (x > platform.EDGE_X - 1.25) & (x < platform.EDGE_X + .85)
+    unfinished = (state['done'] == 0.) & (approach | (state['attempt'] > 0.))
+    heading_error = 1. - robot.heading_w.cos()
+    # Keep room for a short backward weight shift during a climb.
+    retreat = (-robot.root_link_lin_vel_w[:, 0] - .10).clamp(0., .50)
+    return (straight & unfinished) * (heading_error + retreat)
 
 
 def ascent_orientation_cost(env, asset_cfg):

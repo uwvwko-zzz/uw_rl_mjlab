@@ -11,6 +11,7 @@ from mjlab.terrains.terrain_generator import TerrainGeneratorCfg
 
 from .gap_env_cfg import dog27_gap_teacher_env_cfg, dog27_gap_teacher_runner_cfg
 from .mdp import platform, platform_training
+from .rl_cfg import dog27_blind_ppo_runner_cfg
 
 
 def dog27_platform_teacher_env_cfg(play=False, *, descent=False):
@@ -77,4 +78,34 @@ def dog27_platform_teacher_env_cfg(play=False, *, descent=False):
 def dog27_platform_teacher_runner_cfg():
     cfg = dog27_gap_teacher_runner_cfg()
     cfg.experiment_name = 'dog27_platform_teacher'
+    return cfg
+
+
+def dog27_platform_blind_env_cfg(play=False):
+    cfg = dog27_platform_teacher_env_cfg(play=play)
+    # CG was more stable than Newton in the blind platform contact replay.
+    cfg.sim.mujoco.solver = 'cg'
+    generator = cfg.scene.terrain.terrain_generator
+    generator.sub_terrains = {'platform': generator.sub_terrains['platform']}
+    generator.sub_terrains['platform'].proportion = 1.
+    generator.num_cols = 1
+    twist = cfg.commands['twist']
+    if not play:
+        twist.course_fraction = .65
+        twist.rel_standing_envs = .35
+        twist.rel_forward_envs = 0.
+        twist.single_axis_movement = True
+    cfg.events.pop('platform_warm_levels', None)
+    cfg.events['reset_base'].func = platform.reset
+    cfg.rewards.pop('platform_descent')
+    cfg.rewards['platform_straight_ascent'] = RewardTermCfg(
+        func=platform_training.straight_ascent_cost, weight=-2.,
+    )
+    cfg.metrics.pop('platform_descended')
+    return cfg
+
+
+def dog27_platform_blind_runner_cfg():
+    cfg = dog27_blind_ppo_runner_cfg()
+    cfg.experiment_name = 'dog27_platform_blind'
     return cfg
