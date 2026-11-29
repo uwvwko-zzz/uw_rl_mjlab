@@ -8,7 +8,7 @@
 
 | 机器人 | 任务 ID 或任务类型 | 当前 mjlab 1.6 默认导入 |
 | --- | --- | --- |
-| Dog27 | `Dog27-Flat-Blind`、`Dog27-Rough-Blind` | 是 |
+| [Dog27](dog27.md) | `Dog27-Flat-Blind`、`Dog27-Rough-Blind` | 是 |
 | YQZ-000 | `YQZ-000-Flat-Blind`、`YQZ-000-Rough-Blind` | 是 |
 | TPOUT | `TPOUT-Flat-Blind`、`TPOUT-Rough-Blind`，以及楼梯、多地形等变体 | 是 |
 | W1W | `W1W-Flat-Blind`、`W1W-Rough-Blind` | 否 |
