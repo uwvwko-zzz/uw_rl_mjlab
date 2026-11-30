@@ -242,3 +242,13 @@ register_mjlab_task(
   rl_cfg=dog27_biped_runner_cfg(),
   runner_cls=VelocityOnPolicyRunner,
 )
+
+from .greeting_env_cfg import dog27_greeting_env_cfg, dog27_greeting_runner_cfg
+
+register_mjlab_task(
+  task_id="Dog27-Greeting",
+  env_cfg=dog27_greeting_env_cfg(),
+  play_env_cfg=dog27_greeting_env_cfg(play=True),
+  rl_cfg=dog27_greeting_runner_cfg(),
+  runner_cls=VelocityOnPolicyRunner,
+)
