@@ -15,6 +15,7 @@
 - [盲爬高台](#platform-blind)
 - [倾倒恢复](#recovery)
 - [双轮站立与二次训练](#biped)
+- [三轮支撑打招呼](#greeting)
 - [域随机化](#randomization)
 - [训练与断点](#training)
 - [历史与辅助任务](#legacy)
@@ -770,6 +771,41 @@ GUI 用 W/S 前后、A/D 横移、Q/E 转向。高度滑条覆盖 10–100 cm，
 - 优化轨迹用于第二阶段策略再训练。仓库中可见 `model_2800_upright_forward_steady.pt` 和 `model_2800_forward_trajectory_bc.pt`，评估时记录具体文件。轨迹脚本的输出是数据，GUI 加载 PT 策略并由该策略接管运动和零指令控制。
 
 [训练配置](src/tasks/velocity/config/dog27/biped_env_cfg.py) · [PT 演示 GUI](sim2sim/dog27/biped_gui.py)。按 B 切换四轮与双轮状态，W/S 前后、Q/E 转向，四轮时可用 A/D 横移。
+
+<a id="greeting"></a>
+
+## 三轮支撑打招呼 · Dog27-Greeting
+
+`Dog27-Greeting` 在平地用 PPO 训练单指令打招呼。每次触发先调整重心（0.35 s），再用另外三轮支撑并抬起右前轮（0.55 s），前后往返挥动两次（1.60 s），最后收腿（0.55 s）并恢复四轮默认站姿。整段约 3.05 s。待机和动作阶段都由策略输出轮腿动作。
+
+### 观测、动作与奖励
+
+| 模块 | 训练设计 |
+| --- | --- |
+| Actor | 每帧 52 维，共 5 帧、260 维。按机身角速度、重力投影、腿角残差、腿速、轮速、上次策略动作、打招呼状态 `[active, progress]` 拼接各项历史。 |
+| Critic | 单帧 75 维。含 Actor 的同类观测，并在腿速后插入机身线速度、四轮腾空时间、接触状态及接触力。 |
+| 动作 | 12 个腿位置残差和 4 个轮速目标。腿目标受软限位与 4 rad/s 变化速率约束。 |
+| 抬腿与挥手 | 按轮胎底部离地高度惩罚高度误差（−6）和挥手轮触地（−2）。另外三轮同时着地时，按离地高度和机身高度给抬腿奖励（+3），按轮端前后轨迹给挥手奖励（+6）。最终单次前后行程约 6.5 cm。 |
+| 平衡与防下蹲 | 约束质心落在三轮支撑区内（−2），并惩罚支撑腿运动、轮子滑移及机身晃动。机身参考高度待机约 47.7 cm、打招呼时约 45.2 cm。低于 42 cm 额外扣分，低于 34 cm 判失败。 |
+| 零指令 | 四轮着地加分（+1.5），默认腿角误差扣分（−16），同时约束机身漂移、角速度及轮腿速度。 |
+
+### 课程与评估
+
+训练回合 18 s。先练 **12 cm** 抬腿和三轮支撑，按默认每轮 24 个策略步计算，从约第 **300** 轮到第 **2200** 轮逐渐提高到 **25 cm**，同时打开挥手轨迹奖励、增大挥幅并收紧支撑稳定约束。日志里可用 `target_lift_height_m` 查看课程目标、`supported_clearance_m` 查看三轮支撑时的抬腿高度、`wave_on_target` 查看符合支撑和高度要求的轨迹命中帧。配置及完整奖励权重见 [greeting_env_cfg.py](src/tasks/velocity/config/dog27/greeting_env_cfg.py)。
+
+### 训练与演示
+
+在项目根目录运行训练命令。
+
+```bash
+python -m scripts.train Dog27-Greeting --env.scene.num-envs 4096
+```
+
+权重保存到 `logs/rsl_rl/dog27_greeting/`。指定本次训练的 PT 打开 [网页演示](sim2sim/dog27/greeting_gui.py)，点击「打一次招呼」或按 **H** 触发。
+
+```bash
+python sim2sim/dog27/greeting_gui.py --checkpoint /path/to/model.pt
+```
 
 <a id="randomization"></a>
 
