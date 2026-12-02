@@ -14,8 +14,17 @@ from .narrow_velocity_env_cfg import dog27_narrow_velocity_env_cfg, dog27_narrow
 
 from .high_wall_env_cfg import dog27_high_wall_env_cfg, dog27_high_wall_ppo_runner_cfg
 
+from .stones_ame_env_cfg import dog27_ame_stones_env_cfg, dog27_ame_stones_runner_cfg
 from .stones_env_cfg import dog27_stones_vision_env_cfg, dog27_stones_vision_ppo_runner_cfg
 from .stones_runner import StonesVisionRunner
+
+register_mjlab_task(
+  task_id="Dog27-AME-Stones-Random",
+  env_cfg=dog27_ame_stones_env_cfg(),
+  play_env_cfg=dog27_ame_stones_env_cfg(play=True),
+  rl_cfg=dog27_ame_stones_runner_cfg(),
+  runner_cls=VelocityOnPolicyRunner,
+)
 
 register_mjlab_task(
   task_id="Dog27-Stepping-Stones-Vision",

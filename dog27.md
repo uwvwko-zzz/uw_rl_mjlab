@@ -9,6 +9,7 @@
 - [窄轮距与台阶](#narrow)
 - [独立高墙](#wall)
 - [视觉梅花桩](#stones)
+- [AME 梅花桩](#ame-stones)
 - [沟壑 Teacher](#gap)
 - [高台 Teacher](#platform-teacher)
 - [沟壑与高台视觉 Student](#gap-platform-student)
@@ -563,6 +564,30 @@ Student 及正式评估使用标准起点、六桩原始尺寸和固定桩位，
 再按 `6`（也可用网页下拉框）。只重新初始化策略历史，保留机器人姿态、位置和速度；视觉策略接管后自动持续收到 `[0.25, 0, 0]`，无需再按 W。GUI 显示策略实际使用的最新深度帧（近亮远暗）。过桩后手动按 `1` 切回地形模型，切换时清空速度指令；现有 GUI 不会根据出口自动换回或自动刹停。
 
 在 RC27 地图上已用实际 ONNX 验证槽位接管、前进指令和网页深度帧输出。正式评价应分别记六桩有效接触及出口完赛；仅看到机身越过桩区不能替代完赛统计。
+
+<a id="ame-stones"></a>
+
+## AME 梅花桩
+
+| 任务 ID | 训练和播放地形 |
+| --- | --- |
+| [现有 RC27 Teacher / Student](#stones) | 独立的 RC27 固定赛道，正式评估使用原尺寸六桩。 |
+| `Dog27-AME-Stones-Random` | 一整片随机桩阵。训练有八级，每级四种布局。重置时切换同级布局，播放从八种独立的最高难度布局中切换。 |
+
+每块地形 8×8 m，中央 6×7.5 m 区域布置 180 个方形或矩形桩，入口、出口各有一条 1 m 深的平台。桩长、桩宽和桩心偏移独立采样，前后和左右的间隙均有变化。入门桩长宽 42–48 cm，高 5 cm，第六级长宽 25–39 cm，第七级 22–34 cm，第八级 20–30 cm，后三档桩高均为 15 cm。训练起点沿入口宽度随机分布。连续两次完赛升一级，连续三次失败降一级。
+
+策略保留现有五帧本体历史和 16 维腿位置／轮速动作。仿真射线提供 yaw 对齐的 21×33 高程图，间距 5 cm。模型在内部补上 `x/y` 坐标，CNN 得到 187 个局部特征，16 头交叉注意力用机器人状态查询并汇总成 64 维。Actor 和 Critic 分别用同结构编码器。机器人在桩阵中任选路线，奖励沿场地前进的新进度。四轮同时接触对岸出口台、机身直立时算完赛，踩桩间低地或离开场地边界会结束回合。
+
+```bash
+PYTHONPATH=. python scripts/train.py Dog27-AME-Stones-Random
+PYTHONPATH=. python scripts/play.py Dog27-AME-Stones-Random --checkpoint-file /path/to/model.pt
+```
+
+AME 训练目录为 `logs/rsl_rl/dog27_ame_stones_random/`。导出的 ONNX 输入为 `obs[1,265]` 和 `height_map[1,1,21,33]`，输出为 `actions[1,16]`。训练和播放使用仿真高程图。
+
+AME 把单 Query 的地形注意力改写为先汇总地形、再投影 Value，并由 PyTorch 的融合注意力执行汇总。沿用原有权重与 checkpoint。支持原生 BF16 的 CUDA 设备默认用混合精度做 PPO 更新，采样和模型导出用 FP32。需要对照时可传 `--agent.algorithm.use-mixed-precision False`。
+
+随机桩阵使用 MuJoCo Warp 的 `nxn` 碰撞候选搜索，训练入口可用 `--env.sim.broadphase sap_segmented` 复测原来的搜索方式。
 
 <a id="gap"></a>
 
