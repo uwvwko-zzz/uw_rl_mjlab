@@ -581,11 +581,16 @@ Student 及正式评估使用标准起点、六桩原始尺寸和固定桩位，
 ```bash
 PYTHONPATH=. python scripts/train.py Dog27-AME-Stones-Random
 PYTHONPATH=. python scripts/play.py Dog27-AME-Stones-Random --checkpoint-file /path/to/model.pt
+python sim2sim/dog27/stones_ame_gui.py --checkpoint /path/to/model.pt --level 7
 ```
+
+[`stones_ame_gui.py`](sim2sim/dog27/stones_ame_gui.py) 是浏览器 PT 演示：W/S 前后、A/D 横移、Q/E 转向，松手归零；面板滑块在八级之间切换，走完或失败后自动重置并打印原因。地形每级保留两种布局，重置时轮换，`--layouts 1` 可减为一种，两者峰值内存都约 2.2 GB。播放配置的每级八种布局（8 行 × 8 列）在 14 GB 内存的本机上会触发 OOM，每级四种布局的峰值也超过 3.5 GB。
 
 AME 训练目录为 `logs/rsl_rl/dog27_ame_stones_random/`。导出的 ONNX 输入为 `obs[1,265]` 和 `height_map[1,1,21,33]`，输出为 `actions[1,16]`。训练和播放使用仿真高程图。
 
 AME 把单 Query 的地形注意力改写为先汇总地形、再投影 Value，并由 PyTorch 的融合注意力执行汇总。沿用原有权重与 checkpoint。支持原生 BF16 的 CUDA 设备默认用混合精度做 PPO 更新，采样和模型导出用 FP32。需要对照时可传 `--agent.algorithm.use-mixed-precision False`。
+
+BF16 更新默认用 `torch.compile` 编译两个 AME 编码器的前向方法。首轮含编译开销，常规测速取热身后的更新时间。需要对照即时执行时可传 `--agent.algorithm.compile-encoder False`。
 
 随机桩阵使用 MuJoCo Warp 的 `nxn` 碰撞候选搜索，训练入口可用 `--env.sim.broadphase sap_segmented` 复测原来的搜索方式。
 

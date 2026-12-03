@@ -156,7 +156,30 @@ def update_course(env) -> CourseProgress:
 
 
 def field_advance(env):
-  return update_course(env).advance / env.step_dt
+  command = env.command_manager.get_command("twist")[:, 0].clamp_min(0.0)
+  return torch.minimum(update_course(env).advance / env.step_dt, command)
+
+
+def forward_overspeed(env):
+  command = env.command_manager.get_command("twist")[:, 0].clamp_min(0.0)
+  vx = env.scene["robot"].data.root_link_lin_vel_w[:, 0]
+  return (vx - command - 0.05).clamp_min(0.0).square()
+
+
+def stone_step_touchdown(env):
+  """Reward a wheel returning to a stone after a swing with other support."""
+  sensor = env.scene["wheel_ground_contact"]
+  contact = env.scene[CONTACT_NAME].data
+  positions = contact.pos - env.scene.env_origins[:, None]
+  x, _, z = positions.unbind(-1)
+  exit_start = env.scene.terrain.cfg.terrain_generator.size[0] - 1.5 * DECK_DEPTH
+  on_surface = (contact.found > 0) & (contact.normal[..., 2].abs() > 0.5) & (z.abs() < 0.02)
+  on_stone = on_surface & (x >= DECK_DEPTH / 2) & (x < exit_start)
+  wheel_top = on_stone.reshape(env.num_envs, 4, -1).any(-1)
+  support = on_surface.reshape(env.num_envs, 4, -1).any(-1).sum(-1) >= 2
+  landed = sensor.compute_first_contact(env.step_dt) & (sensor.data.last_air_time >= 0.08)
+  valid = support & ~update_course(env).on_floor
+  return (landed & wheel_top & valid[:, None]).sum(-1).float() / env.step_dt
 
 
 def finish_bonus(env):

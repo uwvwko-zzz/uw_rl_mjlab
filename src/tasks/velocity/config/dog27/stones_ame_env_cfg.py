@@ -10,11 +10,11 @@ from mjlab.managers.reward_manager import RewardTermCfg
 from mjlab.managers.termination_manager import TerminationTermCfg
 from mjlab.rl import RslRlOnPolicyRunnerCfg, RslRlPpoAlgorithmCfg
 from mjlab.sensor import ContactSensorCfg, GridPatternCfg, RayCastSensorCfg
+from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
 from mjlab.terrains.terrain_generator import TerrainGeneratorCfg
 
 from .env_cfgs import dog27_rough_blind_env_cfg
 from .mdp import stones_ame
-from .mdp.stones_vision import StonesCommandCfg
 from .rl_cfg import dog27_blind_ppo_runner_cfg
 from .stones_ame_model import MAP_GROUP
 
@@ -23,6 +23,8 @@ from .stones_ame_model import MAP_GROUP
 class AmePpoAlgorithmCfg(RslRlPpoAlgorithmCfg):
   use_mixed_precision: bool = True
   """Use BF16 for PPO updates on supported CUDA devices."""
+  compile_encoder: bool = True
+  """Compile the AME encoder for BF16 PPO updates."""
 
 
 def dog27_ame_stones_env_cfg(*, play: bool = False) -> ManagerBasedRlEnvCfg:
@@ -74,13 +76,13 @@ def dog27_ame_stones_env_cfg(*, play: bool = False) -> ManagerBasedRlEnvCfg:
   )
   cfg.observations["critic"].terms.pop("height_scan")
 
-  cfg.commands["twist"] = StonesCommandCfg(
+  cfg.commands["twist"] = UniformVelocityCommandCfg(
     entity_name="robot",
     resampling_time_range=(4.0, 6.0),
     heading_command=False,
     rel_standing_envs=0.0,
-    ranges=StonesCommandCfg.Ranges(
-      lin_vel_x=(0.15, 0.35), lin_vel_y=(0.0, 0.0), ang_vel_z=(0.0, 0.0)
+    ranges=UniformVelocityCommandCfg.Ranges(
+      lin_vel_x=(0.30, 1.0), lin_vel_y=(0.0, 0.0), ang_vel_z=(0.0, 0.0)
     ),
   )
   reset = cfg.events["reset_base"]
@@ -95,8 +97,14 @@ def dog27_ame_stones_env_cfg(*, play: bool = False) -> ManagerBasedRlEnvCfg:
   cfg.rewards.pop("commanded_uphill_progress")
   cfg.rewards.pop("wall_completion")
   cfg.rewards["is_terminated"].func = stones_ame.failure_penalty
-  cfg.rewards["track_linear_velocity"].params["std"] = 0.19
-  cfg.rewards["stone_field_advance"] = RewardTermCfg(func=stones_ame.field_advance, weight=2.0)
+  cfg.rewards["track_linear_velocity"].params["std"] = 0.15
+  cfg.rewards["track_linear_velocity"].weight = 2.0
+  cfg.rewards["stone_field_advance"] = RewardTermCfg(func=stones_ame.field_advance, weight=1.0)
+  cfg.rewards["forward_overspeed"] = RewardTermCfg(func=stones_ame.forward_overspeed, weight=-4.0)
+  for name in ("wheel_roll_tracking", "wheel_contact_bonus", "leg_motion_penalty"):
+    cfg.rewards.pop(name)
+  cfg.rewards["pose"].weight = 1.0
+  cfg.rewards["stone_step_touchdown"] = RewardTermCfg(func=stones_ame.stone_step_touchdown, weight=0.04)
   cfg.rewards["stones_finish"] = RewardTermCfg(func=stones_ame.finish_bonus, weight=2.0)
 
   cfg.terminations["stepped_on_floor"] = TerminationTermCfg(func=stones_ame.floor_failure)

@@ -1,11 +1,13 @@
 """State-conditioned map attention for RSL-RL's separate actor and critic models."""
 
+import warnings
 from copy import deepcopy
 
 import torch
 from rsl_rl.algorithms import PPO
 from rsl_rl.models import MLPModel
 from torch import nn
+from torch._dynamo.exc import BackendCompilerFailed, Unsupported
 from torch.nn import functional as F
 
 from .mdp.stones_ame import SCAN_SHAPE, SCAN_SIZE
@@ -16,14 +18,18 @@ NUM_HEADS = 16
 
 
 class AmePPO(PPO):
-  """Enable RSL-RL's BF16 update path on GPUs with native support."""
+  """Configure the AME encoder for RSL-RL's BF16 update path."""
 
-  def __init__(self, *args, device="cpu", use_mixed_precision=True, **kwargs):
+  def __init__(self, *args, device="cpu", use_mixed_precision=True, compile_encoder=True, **kwargs):
     enable_bf16 = False
     if use_mixed_precision and torch.device(device).type == "cuda":
       with torch.cuda.device(device):
         enable_bf16 = torch.cuda.is_bf16_supported(including_emulation=False)
     super().__init__(*args, device=device, use_mixed_precision=enable_bf16, **kwargs)
+    if enable_bf16 and compile_encoder:
+      for model in (self.actor, self.critic):
+        if isinstance(model, AmeModel):
+          model.compile_map_encoder()
 
 
 class MapEncoder(nn.Module):
@@ -88,13 +94,25 @@ class AmeModel(MLPModel):
     proprio_groups = [group for group in groups if group != MAP_GROUP]
     super().__init__(obs, {**obs_groups, obs_set: proprio_groups}, obs_set, output_dim, **kwargs)
     self.map_encoder = MapEncoder(self.obs_dim)
+    self._compiled_encoder = None
+
+  def compile_map_encoder(self) -> None:
+    # Compile the bound forward method so the original module owns all weights.
+    self._compiled_encoder = torch.compile(self.map_encoder.forward, fullgraph=True, dynamic=False)
 
   def _get_latent_dim(self) -> int:
     return self.obs_dim + EMBED_DIM
 
   def get_latent(self, obs, masks=None, hidden_state=None):
     proprio = super().get_latent(obs, masks, hidden_state)
-    return self.map_encoder(proprio, obs[MAP_GROUP])
+    height_map = obs[MAP_GROUP]
+    if self._compiled_encoder is not None and self.training and torch.is_grad_enabled() and torch.is_autocast_enabled():
+      try:
+        return self._compiled_encoder(proprio, height_map)
+      except (BackendCompilerFailed, Unsupported) as exc:
+        self._compiled_encoder = None
+        warnings.warn(f"AME encoder compilation failed. Using eager execution. {exc}", stacklevel=2)
+    return self.map_encoder(proprio, height_map)
 
   def as_onnx(self, verbose: bool = False) -> nn.Module:
     return AmeExport(self, verbose)

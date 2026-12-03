@@ -114,12 +114,17 @@ def test_field_progress_exit_and_floor_contacts_allow_off_center_paths():
   scene = Scene(robot=robot, ame_wheel_contacts=SimpleNamespace(data=contacts))
   scene.env_origins = origin
   scene.terrain = SimpleNamespace(cfg=SimpleNamespace(terrain_generator=SimpleNamespace(size=stones_ame.TILE_SIZE)))
-  env = SimpleNamespace(scene=scene, num_envs=1, device="cpu", common_step_counter=0, step_dt=0.02)
+  env = SimpleNamespace(scene=scene, num_envs=1, device="cpu", common_step_counter=0, step_dt=0.02,
+                        command_manager=SimpleNamespace(get_command=lambda _: torch.tensor([[0.25, 0., 0.]])))
 
   root[0, :2] += torch.tensor([1.0, 2.0])
   assert not stones_ame.out_of_bounds(env).item()
   assert stones_ame.field_progress(env).item() > 0
-  assert stones_ame.field_advance(env).item() > 0
+  assert stones_ame.field_advance(env).item() == 0.25
+  robot.data.root_link_lin_vel_w = torch.tensor([[0.25, 0., 0.]])
+  assert stones_ame.forward_overspeed(env).item() == 0
+  robot.data.root_link_lin_vel_w[0, 0] = 1.3
+  torch.testing.assert_close(stones_ame.forward_overspeed(env), torch.ones(1))
 
   env.common_step_counter += 1
   root[0, :2] += torch.tensor([-0.2, 0.5])
@@ -150,3 +155,37 @@ def test_field_progress_exit_and_floor_contacts_allow_off_center_paths():
   assert stones_ame.finish_bonus(env).item() == 50.0
   env.common_step_counter += 1
   assert stones_ame.finish_bonus(env).item() == 0.0
+
+
+def test_stone_step_reward_requires_air_time_and_supported_stone_touchdown(monkeypatch):
+  contacts = SimpleNamespace(
+    found=torch.ones(1, 4),
+    pos=torch.tensor([[[1.0, 0.0, 0.0]] * 4]),
+    normal=torch.tensor([[[0.0, 0.0, 1.0]] * 4]),
+  )
+  first_contact = torch.tensor([[True, True, False, False]])
+  air_time = torch.tensor([[0.10, 0.04, 0.10, 0.10]])
+  sensor = SimpleNamespace(
+    data=SimpleNamespace(last_air_time=air_time),
+    compute_first_contact=lambda _: first_contact,
+  )
+
+  class Scene(dict):
+    pass
+
+  scene = Scene(wheel_ground_contact=sensor, ame_wheel_contacts=SimpleNamespace(data=contacts))
+  scene.env_origins = torch.zeros(1, 3)
+  scene.terrain = SimpleNamespace(cfg=SimpleNamespace(terrain_generator=SimpleNamespace(size=stones_ame.TILE_SIZE)))
+  course = SimpleNamespace(on_floor=torch.tensor([False]))
+  monkeypatch.setattr(stones_ame, "update_course", lambda _: course)
+  env = SimpleNamespace(scene=scene, num_envs=1, step_dt=0.02)
+
+  assert stones_ame.stone_step_touchdown(env).item() == 50.0
+  course.on_floor[0] = True
+  assert stones_ame.stone_step_touchdown(env).item() == 0.0
+  course.on_floor[0] = False
+  contacts.found[0, 1:] = 0
+  assert stones_ame.stone_step_touchdown(env).item() == 0.0
+  contacts.found[0, 1:] = 1
+  contacts.pos[0, 0, 0] = 0.0
+  assert stones_ame.stone_step_touchdown(env).item() == 0.0
