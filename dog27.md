@@ -17,6 +17,7 @@
 - [倾倒恢复](#recovery)
 - [双轮站立与二次训练](#biped)
 - [三轮支撑打招呼](#greeting)
+- [单指令侧滚](#side-roll)
 - [域随机化](#randomization)
 - [训练与断点](#training)
 - [历史与辅助任务](#legacy)
@@ -836,6 +837,38 @@ python -m scripts.train Dog27-Greeting --env.scene.num-envs 4096
 ```bash
 python sim2sim/dog27/greeting_gui.py --checkpoint /path/to/model.pt
 ```
+
+<a id="side-roll"></a>
+
+## 单指令侧滚 · Dog27-SideRoll
+
+### 观测与动作
+
+- **Actor（260 维）**使用 B 去掉三轴速度命令，末尾加入 `side_roll[active, progress]`，各项堆叠 5 帧。
+- **Critic（75 维）**使用 C₀ 去掉三轴速度命令，末尾加入同样的侧滚状态，单帧读取机身线速度、轮接触、腾空时间和接触力。训练使用独立 PPO。
+- 策略持续输出 12 个腿位置残差和 4 个轮速目标。腿位置尺度为 1.20，目标变化上限 4.5 rad/s，受软限位约束。髋和小腿、大腿、轮的执行器上限分别为 14、42、8 Nm。
+
+### 阶段、奖励与成功判定
+
+| 阶段 | 设计 |
+| --- | --- |
+| 待机 | 四轮支撑、抑制机身与轮腿运动，并回到默认腿角。默认角均方误差的基础权重 −12，待机额外 −24，合计 −36。 |
+| 准备（前 0.50 s） | 用高度跟踪引导下蹲，机身高度目标最多降低 13 cm。 |
+| 翻滚（2.55 s 内完成） | 按重力投影展开角度，分段目标依次为 90°、180°、270°、360°。Smooth L1 惩罚角度落后（−2），新进度给分（+5），反转扣分（−2）。首次通过前三个里程碑分别奖励 +0.6、+1.2、+1.2。允许侧面和背面接触地面。 |
+| 翻正与恢复 | 累计旋转达到约 348.5° 且机身翻正，发放一次性 +2.5 并启动恢复。四轮同时接地、翻正角度与机身高度达标、腿角 RMS 误差低于 0.12 rad、机身线速度低于 0.20 m/s、角速度低于 0.50 rad/s、轮速 RMS 低于 1.5 rad/s，连续满足 0.20 s 后发放站稳奖励。 |
+
+单次指令窗口为 3.75 s。未在 2.55 s 内达到整圈判定会触发失败终止，成功恢复奖励只在整圈之后生效。训练在平地自动采样触发，无升降级课程。用 `roll_passed_90/180/270`、`roll_full_turn` 和 `roll_completed` 分别检查翻转进度、整圈和站稳。[训练配置](src/tasks/velocity/config/dog27/side_roll_env_cfg.py)
+
+### 训练与演示
+
+已由用户回放确认效果的演示权重为 `logs/dog_27/side_roll/model_3000.pt`。
+
+```bash
+python -m scripts.train Dog27-SideRoll --env.scene.num-envs 4096
+python sim2sim/dog27/side_roll_gui.py --checkpoint logs/dog_27/side_roll/model_3000.pt
+```
+
+打开网页后按 **H** 或点击「侧滚一次」。[PT 演示脚本](sim2sim/dog27/side_roll_gui.py)
 
 <a id="randomization"></a>
 
