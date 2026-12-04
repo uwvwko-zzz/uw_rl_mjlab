@@ -20,7 +20,6 @@ from src.tasks.velocity.config.dog27.greeting_env_cfg import (
 from src.tasks.velocity.rl import VelocityOnPolicyRunner
 
 DEFAULT_CHECKPOINT = ROOT / 'logs/rsl_rl/dog27_greeting/2026-11-30_11-13-16/model_800.pt'
-GREETING_ACTION = 'greeting_once'
 DISPLAY_STYLE = """<style>
 .parameter-grid, aside, main > p.keys,
 .actions button[onclick="action('push')"],
@@ -31,20 +30,21 @@ DISPLAY_STYLE = """<style>
 </style>"""
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--checkpoint', '--pt', type=Path, default=DEFAULT_CHECKPOINT)
+def parse_demo_args(description, checkpoint, port):
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument('--checkpoint', '--pt', type=Path, default=checkpoint)
     parser.add_argument('--device')
-    parser.add_argument('--gui-port', type=int, default=8777)
+    parser.add_argument('--gui-port', type=int, default=port)
     parser.add_argument('--no-open-browser', action='store_true')
     args = parser.parse_args()
     if not args.checkpoint.is_file():
         parser.error(f'找不到模型 {args.checkpoint}，请用 --checkpoint 指定 PT')
+    return args
 
-    cfg = dog27_greeting_env_cfg(play=True)
+
+def run_one_shot_demo(args, cfg, agent, *, command_name, camera_azimuth):
     cfg.scene.num_envs = 1
     cfg.terminations.clear()
-    agent = dog27_greeting_runner_cfg()
     device = args.device or ('cuda:0' if torch.cuda.is_available() else 'cpu')
     env = ManagerBasedRlEnv(cfg=cfg, device=device)
     try:
@@ -53,22 +53,25 @@ def main():
         runner.load(str(args.checkpoint.resolve()), load_cfg={'actor': True},
                     strict=True, map_location=device)
         policy = runner.get_inference_policy(device=device)
-        term = env.command_manager.get_term('greeting')
+        term = env.command_manager.get_term(command_name)
+        action_key = f'{command_name}_once'
         env_id = term.start_step.new_zeros(1)
         model = env.sim.mj_model
         display = mujoco.MjData(model)
         spawn = cfg.scene.entities['robot'].init_state.pos
         config = shared.make_runtime_config(
-            gui=True, title='Dog27 打招呼', maps={}, map_spawns={},
+            gui=True, title=term.gui_title, maps={}, map_spawns={},
             kp=80., kd=2., torque_limit=60., initial_position=spawn,
             command=(0., 0., 0., spawn[2]), port=shared.available_gui_port(args.gui_port),
             open_browser=False, render={'width': 960, 'height': 640, 'fps': 30},
-            actions=[ActionSpec(GREETING_ACTION, '打一次招呼', 'h')],
+            actions=[ActionSpec(action_key, term.gui_button, 'h')],
         )
-        config['runtime_ui'].update(camera_distance=2.3, camera_azimuth=125., camera_elevation=-18.)
+        config['runtime_ui'].update(
+            camera_distance=2.3, camera_azimuth=camera_azimuth, camera_elevation=-18.,
+        )
         with shared.RuntimeControl(config, map_names=[], base_body_name='base_link') as runtime:
             runtime.panel.html += DISPLAY_STYLE
-            print(f'[GUI] {runtime.panel.url} | H 打一次招呼 | {args.checkpoint.name}', flush=True)
+            print(f'[GUI] {runtime.panel.url} | H {term.gui_button} | {args.checkpoint.name}', flush=True)
             if not args.no_open_browser:
                 runtime.panel.open_browser()
             with torch.inference_mode():
@@ -79,10 +82,10 @@ def main():
                     actions = runtime.consume_actions()
                     if runtime.consume_reset():
                         obs, _ = vec.reset()
-                    elif GREETING_ACTION in actions:
+                    elif action_key in actions:
                         if term.start_step[0].item() < 0:
                             term.trigger(env_id)
-                            print('[H] 已触发打招呼', flush=True)
+                            print(f'[H] 已触发「{term.gui_button}」', flush=True)
                     obs, _, _, _ = vec.step(policy(obs))
                     display.qpos[:] = env.sim.data.qpos[0].cpu().numpy()
                     runtime._publish_frame(model, display)
@@ -93,6 +96,14 @@ def main():
         pass
     finally:
         env.close()
+
+
+def main():
+    args = parse_demo_args(__doc__, DEFAULT_CHECKPOINT, 8777)
+    run_one_shot_demo(
+        args, dog27_greeting_env_cfg(play=True), dog27_greeting_runner_cfg(),
+        command_name='greeting', camera_azimuth=125.,
+    )
 
 
 if __name__ == '__main__':

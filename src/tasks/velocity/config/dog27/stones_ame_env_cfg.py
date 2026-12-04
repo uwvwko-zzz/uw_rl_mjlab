@@ -80,7 +80,7 @@ def dog27_ame_stones_env_cfg(*, play: bool = False) -> ManagerBasedRlEnvCfg:
     entity_name="robot",
     resampling_time_range=(4.0, 6.0),
     heading_command=False,
-    rel_standing_envs=0.0,
+    rel_standing_envs=0.0 if play else 0.15,
     ranges=UniformVelocityCommandCfg.Ranges(
       lin_vel_x=(0.30, 1.0), lin_vel_y=(0.0, 0.0), ang_vel_z=(0.0, 0.0)
     ),
@@ -101,6 +101,7 @@ def dog27_ame_stones_env_cfg(*, play: bool = False) -> ManagerBasedRlEnvCfg:
   cfg.rewards["track_linear_velocity"].weight = 2.0
   cfg.rewards["stone_field_advance"] = RewardTermCfg(func=stones_ame.field_advance, weight=1.0)
   cfg.rewards["forward_overspeed"] = RewardTermCfg(func=stones_ame.forward_overspeed, weight=-4.0)
+  cfg.rewards["vertical_body_motion"] = RewardTermCfg(func=stones_ame.vertical_body_motion, weight=-1.0)
   for name in ("wheel_roll_tracking", "wheel_contact_bonus", "leg_motion_penalty"):
     cfg.rewards.pop(name)
   cfg.rewards["pose"].weight = 1.0

@@ -25,6 +25,11 @@ CELL_PITCH = 0.50
 MAX_DIFFICULTY = 1.4
 
 
+def stone_height_jitter(difficulty: float) -> float:
+  """Keep levels 0–2 level, then increase the per-stone height range."""
+  return float(np.interp(difficulty, (0.4, MAX_DIFFICULTY), (0.0, 0.05)))
+
+
 @dataclass(kw_only=True)
 class RandomStonesTerrainCfg(SubTerrainCfg):
   def function(self, difficulty, spec, rng):
@@ -48,6 +53,8 @@ class RandomStonesTerrainCfg(SubTerrainCfg):
     jitter = np.maximum((cell_size - extents) / 2 - 0.008, 0.0)
     centers = (cells + 0.5) * cell_size + (DECK_DEPTH, SIDE_MARGIN)
     centers += rng.uniform(-jitter, jitter)
+    height_jitter = stone_height_jitter(difficulty)
+    stone_heights = height + rng.uniform(-height_jitter, height_jitter, len(cells))
 
     center_y = size_y / 2
     deck_half = (DECK_DEPTH / 2, center_y - SIDE_MARGIN)
@@ -66,8 +73,8 @@ class RandomStonesTerrainCfg(SubTerrainCfg):
     top_color = (0.35, 0.62, 0.20, 1.0)
     box((size_x / 2, center_y), (size_x / 2, center_y), 0.0, -0.1, floor_color)
     box((deck_half[0], center_y), deck_half, height, 0.0, top_color)
-    for center, half in zip(centers, half_sizes, strict=True):
-      box(center, half, height, 0.0, top_color)
+    for center, half, stone_height in zip(centers, half_sizes, stone_heights, strict=True):
+      box(center, half, stone_height, 0.0, top_color)
     box((size_x - deck_half[0], center_y), deck_half, height, 0.0, top_color)
     return TerrainOutput(
       origin=np.array([deck_half[0], center_y, height]),
@@ -93,6 +100,7 @@ class CourseProgress:
   out_of_bounds: torch.Tensor
   wins: torch.Tensor
   losses: torch.Tensor
+  furthest_wheel_column: torch.Tensor
   step: int = -1
 
 
@@ -110,6 +118,7 @@ def course_progress(env) -> CourseProgress:
       out_of_bounds=zeros(dtype=torch.bool),
       wins=zeros(dtype=torch.long),
       losses=zeros(dtype=torch.long),
+      furthest_wheel_column=torch.full((env.num_envs, 4), -1, device=env.device, dtype=torch.long),
     )
   return env._ame_course_progress
 
@@ -166,20 +175,34 @@ def forward_overspeed(env):
   return (vx - command - 0.05).clamp_min(0.0).square()
 
 
+def vertical_body_motion(env):
+  vz = env.scene["robot"].data.root_link_lin_vel_w[:, 2]
+  return (vz.abs() - 0.08).clamp_min(0.0).square()
+
+
 def stone_step_touchdown(env):
-  """Reward a wheel returning to a stone after a swing with other support."""
+  """Reward supported airborne landings that reach a new forward stone column."""
   sensor = env.scene["wheel_ground_contact"]
   contact = env.scene[CONTACT_NAME].data
   positions = contact.pos - env.scene.env_origins[:, None]
   x, _, z = positions.unbind(-1)
-  exit_start = env.scene.terrain.cfg.terrain_generator.size[0] - 1.5 * DECK_DEPTH
-  on_surface = (contact.found > 0) & (contact.normal[..., 2].abs() > 0.5) & (z.abs() < 0.02)
-  on_stone = on_surface & (x >= DECK_DEPTH / 2) & (x < exit_start)
-  wheel_top = on_stone.reshape(env.num_envs, 4, -1).any(-1)
+  field_length = env.scene.terrain.cfg.terrain_generator.size[0] - 2 * DECK_DEPTH
+  field_start = DECK_DEPTH / 2
+  column_width = field_length / max(1, round(field_length / CELL_PITCH))
+  # The only raised, horizontal surfaces in this terrain are decks and stone tops.
+  above_floor = z >= -0.55 * env.scene.env_origins[:, 2:3]
+  on_surface = (contact.found > 0) & (contact.normal[..., 2].abs() > 0.5) & above_floor
+  on_stone = on_surface & (x >= field_start) & (x < field_start + field_length)
+  column = torch.where(on_stone, (x - field_start) / column_width, -1.0).floor().long()
+  wheel_column = column.reshape(env.num_envs, 4, -1).amax(-1)
   support = on_surface.reshape(env.num_envs, 4, -1).any(-1).sum(-1) >= 2
   landed = sensor.compute_first_contact(env.step_dt) & (sensor.data.last_air_time >= 0.08)
-  valid = support & ~update_course(env).on_floor
-  return (landed & wheel_top & valid[:, None]).sum(-1).float() / env.step_dt
+  moving = env.command_manager.get_command("twist")[:, 0] > 0
+  state = update_course(env)
+  valid = moving & support & ~state.on_floor
+  advanced = wheel_column > state.furthest_wheel_column
+  state.furthest_wheel_column.copy_(torch.maximum(state.furthest_wheel_column, wheel_column))
+  return (landed & advanced & valid[:, None]).sum(-1).float() / env.step_dt
 
 
 def finish_bonus(env):
@@ -223,6 +246,7 @@ def reset_course(env, env_ids, pose_range, velocity_range):
     ]
   reset_root_state_uniform(env, env_ids, pose_range=pose_range, velocity_range=velocity_range)
   state = course_progress(env)
+  state.furthest_wheel_column[env_ids] = -1
   for buffer in (
     state.advance, state.best_x, state.finished,
     state.finish_pulse, state.on_floor, state.out_of_bounds,

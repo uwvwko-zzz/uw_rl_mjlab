@@ -3,6 +3,7 @@
 import argparse
 from copy import deepcopy
 from dataclasses import asdict
+from math import atan2, cos, sin
 from pathlib import Path
 import time
 
@@ -33,6 +34,27 @@ OUTCOMES = {
     'illegal_contact': '非法接触',
     'time_out': '超时',
 }
+
+
+def make_scan_display(scene):
+    """Add the scan outline to a model used only by the browser renderer."""
+    spec = scene.spec.copy()
+    outline = spec.worldbody.add_body(name='ame_scan_outline', mocap=True)
+    half_x, half_y = (size / 2 for size in stones_ame.SCAN_SIZE)
+    cyan = (0.05, 0.92, 1.0, 1.0)
+    for x in (-half_x, half_x):
+        outline.add_geom(
+            type=mujoco.mjtGeom.mjGEOM_BOX, pos=(x, 0, 0), size=(.009, half_y, .009),
+            rgba=(1.0, .78, .1, 1.0) if x > 0 else cyan, contype=0, conaffinity=0,
+        )
+    for y in (-half_y, half_y):
+        outline.add_geom(
+            type=mujoco.mjtGeom.mjGEOM_BOX, pos=(0, y, 0), size=(half_x, .009, .009),
+            rgba=cyan, contype=0, conaffinity=0,
+        )
+    model = spec.compile()
+    mocap_id = model.body('ame_scan_outline').mocapid[0]
+    return model, mujoco.MjData(model), mocap_id
 
 
 def main():
@@ -77,12 +99,12 @@ def main():
         policy = runner.get_inference_policy(device=device)
         term = env.command_manager.get_term('twist')
         terrain = env.scene.terrain
-        model = env.sim.mj_model
-        display = mujoco.MjData(model)
+        model, display, scan_mocap = make_scan_display(env.scene)
+        scan = env.scene[stones_ame.SCAN_NAME]
         schema = deepcopy(DEFAULT_SCHEMA)
         schema['commands'].append([LEVEL_KEY, '梅花桩难度等级 (0～7)', 0, TOP_LEVEL, 1])
         config = shared.make_runtime_config(
-            gui=True, title='Dog27 AME 随机梅花桩', maps={}, map_spawns={},
+            gui=True, title='Dog27 AME 随机梅花桩 · 青框扫描范围 · 黄边朝前', maps={}, map_spawns={},
             kp=80., kd=2., torque_limit=60., initial_position=(0., 0., .5),
             command=(.30, .25, .60, .4), port=shared.available_gui_port(args.gui_port),
             open_browser=False, render={'width': 960, 'height': 640, 'fps': 30},
@@ -118,9 +140,11 @@ def main():
                         terrain.env_origins[:] = terrain.terrain_origins[
                             terrain.terrain_levels, terrain.terrain_types]
                         active_level = level
+                        difficulty = stones_ame.MAX_DIFFICULTY * level / TOP_LEVEL
+                        scan_z_offset = stones_ame.stone_height_jitter(difficulty) + .025
                         reset = True
                         print(f'[地形] 梅花桩等级 L{level} · 难度 '
-                              f'{stones_ame.MAX_DIFFICULTY * level / TOP_LEVEL:.2f}', flush=True)
+                              f'{difficulty:.2f}', flush=True)
                     if reset:
                         with runtime.panel.lock:
                             runtime.panel.pressed_keys.clear()
@@ -133,6 +157,14 @@ def main():
                         progress = float(extras['log'].get('Episode_Metrics/stone_field_progress', 0.))
                         print(f'[回合] {"、".join(ended) or "结束"} · 场地进度 {progress:.0%}', flush=True)
                     display.qpos[:] = env.sim.data.qpos[0].cpu().numpy()
+                    # 将实际扫描平面投影到桩顶上方，忽略机身俯仰和横滚。
+                    x, y, w, qx, qy, qz, deck_z = torch.cat((
+                        scan.data.pos_w[0, :2], scan.data.quat_w[0],
+                        terrain.env_origins[0, 2:3],
+                    )).tolist()
+                    half_yaw = .5 * atan2(2 * (w * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz))
+                    display.mocap_pos[scan_mocap] = (x, y, deck_z + scan_z_offset)
+                    display.mocap_quat[scan_mocap] = (cos(half_yaw), 0, 0, sin(half_yaw))
                     runtime._publish_frame(model, display)
                     now = time.monotonic()
                     deadline = max(deadline + env.step_dt, now)

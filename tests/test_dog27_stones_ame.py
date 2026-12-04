@@ -40,12 +40,22 @@ def test_random_stones_cover_the_field_with_variable_extents_and_gaps_in_both_ax
       assert np.all(gaps > 0) and np.ptp(gaps) > 0.01
 
 
-def test_extended_curriculum_shrinks_stones_at_fixed_height():
-  for difficulty, low, high in ((1.2, 0.22, 0.34), (1.4, 0.20, 0.30)):
+def test_extended_curriculum_shrinks_stones_and_increases_height_variation():
+  course = generate_course(42, 0.4)
+  np.testing.assert_allclose(
+    [item.geom.pos[2] + item.geom.size[2] for item in course.geometries[1:]],
+    course.origin[2],
+  )
+  for difficulty, low, high, jitter in ((1.2, 0.22, 0.34, 0.04), (1.4, 0.20, 0.30, 0.05)):
     course = generate_course(42, difficulty)
     _, half = field_rectangles(course)
     assert np.all((2 * half >= low) & (2 * half <= high))
     assert np.isclose(course.origin[2], 0.15)
+    heights = np.array([item.geom.pos[2] + item.geom.size[2] for item in course.geometries[2:-1]])
+    assert np.all((heights >= 0.15 - jitter) & (heights <= 0.15 + jitter))
+    assert np.ptp(heights) > 1.8 * jitter
+    for deck in (course.geometries[1], course.geometries[-1]):
+      assert np.isclose(deck.geom.pos[2] + deck.geom.size[2], 0.15)
 
 
 def test_independent_task_configs_and_ame_inputs():
@@ -160,7 +170,7 @@ def test_field_progress_exit_and_floor_contacts_allow_off_center_paths():
 def test_stone_step_reward_requires_air_time_and_supported_stone_touchdown(monkeypatch):
   contacts = SimpleNamespace(
     found=torch.ones(1, 4),
-    pos=torch.tensor([[[1.0, 0.0, 0.0]] * 4]),
+    pos=torch.tensor([[[1.0, 0.0, 0.10], [1.0, 0.0, 0.20], [1.0, 0.0, 0.15], [1.0, 0.0, 0.15]]]),
     normal=torch.tensor([[[0.0, 0.0, 1.0]] * 4]),
   )
   first_contact = torch.tensor([[True, True, False, False]])
@@ -174,18 +184,40 @@ def test_stone_step_reward_requires_air_time_and_supported_stone_touchdown(monke
     pass
 
   scene = Scene(wheel_ground_contact=sensor, ame_wheel_contacts=SimpleNamespace(data=contacts))
-  scene.env_origins = torch.zeros(1, 3)
+  scene.env_origins = torch.tensor([[0.0, 0.0, 0.15]])
   scene.terrain = SimpleNamespace(cfg=SimpleNamespace(terrain_generator=SimpleNamespace(size=stones_ame.TILE_SIZE)))
-  course = SimpleNamespace(on_floor=torch.tensor([False]))
+  course = SimpleNamespace(
+    on_floor=torch.tensor([False]), furthest_wheel_column=torch.full((1, 4), -1)
+  )
   monkeypatch.setattr(stones_ame, "update_course", lambda _: course)
-  env = SimpleNamespace(scene=scene, num_envs=1, step_dt=0.02)
+  command = torch.tensor([[0.6, 0.0, 0.0]])
+  env = SimpleNamespace(
+    scene=scene,
+    num_envs=1,
+    step_dt=0.02,
+    command_manager=SimpleNamespace(get_command=lambda _: command),
+  )
 
   assert stones_ame.stone_step_touchdown(env).item() == 50.0
+  assert stones_ame.stone_step_touchdown(env).item() == 0.0
+  contacts.pos[0, 0, 0] = 1.6
+  assert stones_ame.stone_step_touchdown(env).item() == 50.0
+  contacts.pos[0, 0, 0] = 1.0
+  assert stones_ame.stone_step_touchdown(env).item() == 0.0
+  contacts.pos[0, 0, 0] = 2.1
+  command.zero_()
+  assert stones_ame.stone_step_touchdown(env).item() == 0.0
+  command[0, 0] = 0.6
+  contacts.pos[0, 0, 0] = 2.6
   course.on_floor[0] = True
   assert stones_ame.stone_step_touchdown(env).item() == 0.0
   course.on_floor[0] = False
+  contacts.pos[0, 0, 0] = 3.1
   contacts.found[0, 1:] = 0
   assert stones_ame.stone_step_touchdown(env).item() == 0.0
   contacts.found[0, 1:] = 1
+  contacts.pos[0, 0, 2] = 0.0
+  assert stones_ame.stone_step_touchdown(env).item() == 0.0
+  contacts.pos[0, 0, 2] = 0.10
   contacts.pos[0, 0, 0] = 0.0
   assert stones_ame.stone_step_touchdown(env).item() == 0.0

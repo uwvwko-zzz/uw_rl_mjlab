@@ -37,6 +37,10 @@ CURRICULUM_RAMP_END = 2200 * 24
 
 
 class GreetingCommand(CommandTerm):
+    gui_title = 'Dog27 打招呼'
+    gui_button = '打一次招呼'
+    duration_s = DURATION_S
+
     def __init__(self, cfg, env):
         super().__init__(cfg, env)
         self._command = torch.zeros(self.num_envs, 2, device=self.device)
@@ -51,7 +55,7 @@ class GreetingCommand(CommandTerm):
 
     @property
     def age(self):
-        return self._command[:, 1] * DURATION_S
+        return self._command[:, 1] * self.duration_s
 
     def trigger(self, env_ids):
         idle = env_ids[self.start_step[env_ids] < 0]
@@ -91,14 +95,14 @@ class GreetingCommand(CommandTerm):
         ids = slice(None) if env_ids is None else env_ids
         start = self.start_step[ids]
         elapsed = (self._env.episode_length_buf[ids] - start) * self._env.step_dt
-        active = (start >= 0) & (elapsed < DURATION_S - 1e-6)
+        active = (start >= 0) & (elapsed < self.duration_s - 1e-6)
         self.start_step[ids] = torch.where(active, start, -1)
         self._command[ids, 0] = active.to(self._command.dtype)
-        self._command[ids, 1] = torch.where(active, elapsed / DURATION_S, 0.)
+        self._command[ids, 1] = torch.where(active, elapsed / self.duration_s, 0.)
 
     def create_gui(self, name, server, get_env_idx, **kwargs):
-        with server.gui.add_folder('Dog27 打招呼'):
-            button = server.gui.add_button('打一次招呼')
+        with server.gui.add_folder(self.gui_title):
+            button = server.gui.add_button(self.gui_button)
 
         @button.on_click
         def request(_event):
