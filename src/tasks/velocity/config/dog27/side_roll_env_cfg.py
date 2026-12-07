@@ -26,9 +26,20 @@ def roll_angle(gravity):
 
 
 class SideRollCommand(GreetingCommand):
+    preparation_s = ROLL_START_S
+    max_rotation_step = .40
     gui_title = 'Dog27 横向翻滚'
     gui_button = '侧滚一次'
     duration_s = 3.75
+
+    def rotation_window(self, active):
+        return active
+
+    def angle_reward_window(self, rolling):
+        return rolling
+
+    def progress_reward_scale(self):
+        return 1.
 
     def __init__(self, cfg, env):
         super().__init__(cfg, env)
@@ -79,7 +90,10 @@ def roll_terms(env, *, legs, wheels):
     # Roll is measured about the forward axis. Pitching nearly vertical makes
     # the gravity projection ill-conditioned, so such steps give no progress.
     trackable = gravity[:, 1:].square().sum(1) > .5
-    rotation_step = torch.where(active & trackable & (delta.abs() < .40), delta, 0.)
+    rotation_step = torch.where(
+        term.rotation_window(active) & trackable & (delta.abs() < term.max_rotation_step),
+        delta, 0.,
+    )
     term.rotation.add_(rotation_step)
     term.previous_angle.copy_(angle)
     attempt = active & (age < ROLL_DEADLINE_S) & ~term.turned
@@ -88,13 +102,14 @@ def roll_terms(env, *, legs, wheels):
     new_progress = (limited_rotation - previous_best).clamp_min(0.)
     torch.maximum(term.best_rotation, limited_rotation, out=term.best_rotation)
 
-    prep = active & (age < ROLL_START_S)
+    prep = active & (age < term.preparation_s)
     rolling = attempt & ~prep
     turned_now = attempt & (term.rotation >= FULL_ROLL - .20) & (gravity[:, 2] < -.94)
     term.turned.logical_or_(turned_now)
     recovery = active & term.turned
     milestones = [(previous_best < angle) & (term.best_rotation >= angle)
                   for angle in (.5 * math.pi, math.pi, 1.5 * math.pi)]
+    progress_scale = term.progress_reward_scale()
     # Latch the next quarter-turn from achieved progress, even if the robot
     # subsequently rolls backwards. All stages share the same error scale.
     quarter_turn = .5 * math.pi
@@ -133,13 +148,13 @@ def roll_terms(env, *, legs, wheels):
     effort = (robot.actuator_force / 40.).square().mean(1)
     terms = {
         'prepare_height': prep * torch.exp(-((base_height - crouch_height) / .07).square()),
-        'roll_stage_error': rolling * stage_error,
-        'roll_progress': attempt * new_progress / (FULL_ROLL * env.step_dt),
-        'roll_reversal': rolling * (-rotation_step).clamp_min(0.) / (FULL_ROLL * env.step_dt),
-        'pass_90': attempt * milestones[0] / env.step_dt,
-        'pass_180': attempt * milestones[1] / env.step_dt,
-        'pass_270': attempt * milestones[2] / env.step_dt,
-        'full_turn': turned_now.float() / env.step_dt,
+        'roll_stage_error': term.angle_reward_window(rolling) * stage_error,
+        'roll_progress': progress_scale * attempt * new_progress / (FULL_ROLL * env.step_dt),
+        'roll_reversal': progress_scale * rolling * (-rotation_step).clamp_min(0.) / (FULL_ROLL * env.step_dt),
+        'pass_90': progress_scale * attempt * milestones[0] / env.step_dt,
+        'pass_180': progress_scale * attempt * milestones[1] / env.step_dt,
+        'pass_270': progress_scale * attempt * milestones[2] / env.step_dt,
+        'full_turn': progress_scale * turned_now.float() / env.step_dt,
         'off_axis': active * (gravity[:, 0].square() + .04 * angular[:, 2].square()),
         'stand': stand * torch.exp(-((base_height - STAND_BASE_HEIGHT) / .09).square())
                  * (-gravity[:, 2]).clamp(0., 1.) * wheel_contact,

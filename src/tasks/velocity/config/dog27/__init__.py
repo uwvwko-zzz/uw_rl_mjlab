@@ -271,3 +271,21 @@ register_mjlab_task(
   rl_cfg=dog27_side_roll_runner_cfg(),
   runner_cls=VelocityOnPolicyRunner,
 )
+
+from .side_flip_env_cfg import dog27_side_flip_env_cfg, dog27_side_flip_runner_cfg
+
+register_mjlab_task(
+  task_id="Dog27-SideFlip",
+  env_cfg=dog27_side_flip_env_cfg(),
+  play_env_cfg=dog27_side_flip_env_cfg(play=True),
+  rl_cfg=dog27_side_flip_runner_cfg(),
+  runner_cls=VelocityOnPolicyRunner,
+)
+
+register_mjlab_task(
+  task_id="Dog27-SideFlip-Boosted",
+  env_cfg=dog27_side_flip_env_cfg(boosted=True),
+  play_env_cfg=dog27_side_flip_env_cfg(play=True, boosted=True),
+  rl_cfg=dog27_side_flip_runner_cfg(boosted=True),
+  runner_cls=VelocityOnPolicyRunner,
+)

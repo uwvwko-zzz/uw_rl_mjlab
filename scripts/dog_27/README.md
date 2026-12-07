@@ -17,3 +17,5 @@ python sim2sim/dog27/posture_sim2sim.py --policy /path/to/policy_10000.onnx
 
 
 平地跑跳任务使用 `export_jump_onnx.py`（275 维、独立 contract），不是姿态导出脚本。训练、评估和 GUI 用法见 `src/tasks/jump/README.md`。
+
+侧空翻任务的训练命令、指标和浏览器回放见 [Dog27 侧空翻训练](README_side_flip.md)。

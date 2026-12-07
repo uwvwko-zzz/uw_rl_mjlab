@@ -30,21 +30,24 @@ DISPLAY_STYLE = """<style>
 </style>"""
 
 
-def parse_demo_args(description, checkpoint, port):
+def parse_demo_args(description, checkpoint, port, *, configure_parser=None):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument('--checkpoint', '--pt', type=Path, default=checkpoint)
     parser.add_argument('--device')
     parser.add_argument('--gui-port', type=int, default=port)
     parser.add_argument('--no-open-browser', action='store_true')
+    if configure_parser is not None:
+        configure_parser(parser)
     args = parser.parse_args()
     if not args.checkpoint.is_file():
         parser.error(f'找不到模型 {args.checkpoint}，请用 --checkpoint 指定 PT')
     return args
 
 
-def run_one_shot_demo(args, cfg, agent, *, command_name, camera_azimuth):
+def run_one_shot_demo(args, cfg, agent, *, command_name, camera_azimuth, keep_terminations=False):
     cfg.scene.num_envs = 1
-    cfg.terminations.clear()
+    if not keep_terminations:
+        cfg.terminations.clear()
     device = args.device or ('cuda:0' if torch.cuda.is_available() else 'cpu')
     env = ManagerBasedRlEnv(cfg=cfg, device=device)
     try:
