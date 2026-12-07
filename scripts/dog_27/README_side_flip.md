@@ -15,7 +15,7 @@ python -m scripts.train Dog27-SideFlip --env.scene.num-envs 64 --agent.max-itera
   --agent.experiment-name dog27_side_flip_v11_smoke --agent.run-name from_scratch
 ```
 
-正式训练命令从随机初始化开始，检查点和 TensorBoard 日志位于 `logs/rsl_rl/dog27_side_flip_v11/` 下。用本次训练的检查点打开浏览器回放，先观察零指令站姿，再按 **H** 或点击「侧空翻一次」。GUI 会继续播放失败后的动作，需要回到初始站姿时使用手动重置。
+正式训练命令从随机初始化开始，检查点和 TensorBoard 日志位于 `logs/rsl_rl/dog27_side_flip_33nm/` 下。用本次训练的检查点打开浏览器回放，先观察零指令站姿，再按 **H** 或点击「侧空翻一次」。GUI 会继续播放失败后的动作，需要回到初始站姿时使用手动重置。
 
 ```bash
 python sim2sim/dog27/side_flip_gui.py --checkpoint /path/to/model_2999.pt
@@ -123,3 +123,48 @@ python -m scripts.dog_27.eval_go2_side_flip_reference /path/to/quad_sideflip_rig
 ## V11 空中滚转与落地时序
 
 220–300° 的无接触阶段，在保持正向滚转的同时奖励较低的整机前向轴转动惯量。接地准备奖励从 325° 后渐入，完整侧空翻成功判定照旧。对照实验从 V8 `model_499.pt` 初始化，用单进程 4096 个环境微调，按 270–290° 转速、首次触地转角及轮子先着地率验收。
+
+## 待机和朝向回放评估
+
+默认训练使用已验证的 33 N·m 框架及 7 秒回合。使用以下脚本比较检查点的长时间待机、落点和朝向误差。
+
+```bash
+python -m scripts.dog_27.eval_side_flip_stability /path/to/baseline.pt /path/to/candidate.pt \
+  --num-envs 16 --idle-seconds 25
+```
+
+### 从成功检查点微调零指令待机
+
+`Dog27-SideFlip-Idle` 从标称 33 N·m 框架派生。约 6% 的地面重置为纯待机回合，可持续 20 秒；只在待机阶段惩罚单个关节最大的单步动作变化。翻转奖励、原有动作范围、电机限值和观测维度沿用基线。
+
+```bash
+python -m scripts.train Dog27-SideFlip-Idle --env.scene.num-envs 4096 \
+  --agent.max-iterations 300 \
+  --init-checkpoint logs/rsl_rl/dog27_side_flip_33nm/2026-12-07_16-20-20/model_2300.pt
+```
+
+日志位于 `logs/rsl_rl/dog27_side_flip_33nm_idle/`。用 `eval_side_flip_stability` 对照 25 秒待机峰值速度、最大动作跳变与地面翻转站稳次数。
+
+### 在待机微调结果上保向与缩小落点偏移
+
+`Dog27-SideFlip-Heading` 沿用待机微调框架，在收到侧空翻指令时记录初始机身朝向与平面位置。推蹬、腾空和恢复阶段按相对起始朝向的误差扣分，合格的首次接地按离起点的距离扣分。空中辅助起步不参与这两项，完整翻转判定照旧。
+
+```bash
+python -m scripts.train Dog27-SideFlip-Heading --env.scene.num-envs 4096 \
+  --agent.max-iterations 300 \
+  --init-checkpoint logs/rsl_rl/dog27_side_flip_33nm_idle/2026-12-07_20-01-25/model_299.pt
+```
+
+日志位于 `logs/rsl_rl/dog27_side_flip_33nm_heading/`。用相同的 25 秒待机回放条件，对比站稳时的朝向和位置误差，并检查完整翻转与待机表现是否退化。
+
+### 保向微调时保持零指令待机
+
+`Dog27-SideFlip-Balanced` 从保向版初始化，在待机阶段用冻结的待机版 `model_299.pt` 提供参考动作。PPO 对偏离同一观测下参考动作的输出扣分，保向和落点奖励沿用保向版。继续训练和回放的策略仍是同一个 Actor；参考模型仅在训练中计算待机奖励。
+
+```bash
+python -m scripts.train Dog27-SideFlip-Balanced --env.scene.num-envs 4096 \
+  --agent.max-iterations 200 \
+  --init-checkpoint logs/rsl_rl/dog27_side_flip_33nm_heading/2026-12-07_20-18-14/model_999.pt
+```
+
+日志位于 `logs/rsl_rl/dog27_side_flip_33nm_balanced/`。回放验收同时比较 25 秒待机的动作跳变、站稳后的偏航和完整翻转率。

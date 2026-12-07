@@ -7,7 +7,7 @@ from src.tasks.velocity.config.dog27.side_flip_env_cfg import (
     dog27_side_flip_runner_cfg,
 )
 
-DEFAULT_CHECKPOINT = ROOT / 'logs/rsl_rl/dog27_side_flip_v11/model.pt'
+DEFAULT_CHECKPOINT = ROOT / 'logs/rsl_rl/dog27_side_flip_33nm/2026-12-07_16-20-20/model_2300.pt'
 
 
 def configure_parser(parser):

@@ -272,7 +272,27 @@ register_mjlab_task(
   runner_cls=VelocityOnPolicyRunner,
 )
 
-from .side_flip_env_cfg import dog27_side_flip_env_cfg, dog27_side_flip_runner_cfg
+from .side_flip_balanced_runner import SideFlipBalancedRunner
+from .side_flip_env_cfg import (
+  dog27_side_flip_aligned_env_cfg,
+  dog27_side_flip_aligned_idle_env_cfg,
+  dog27_side_flip_aligned_idle_runner_cfg,
+  dog27_side_flip_aligned_runner_cfg,
+  dog27_side_flip_balanced_env_cfg,
+  dog27_side_flip_balanced_runner_cfg,
+  dog27_side_flip_default_idle_env_cfg,
+  dog27_side_flip_default_idle_runner_cfg,
+  dog27_side_flip_early_heading_env_cfg,
+  dog27_side_flip_early_heading_runner_cfg,
+  dog27_side_flip_env_cfg,
+  dog27_side_flip_heading_env_cfg,
+  dog27_side_flip_heading_runner_cfg,
+  dog27_side_flip_idle_env_cfg,
+  dog27_side_flip_idle_runner_cfg,
+  dog27_side_flip_runner_cfg,
+  dog27_side_flip_stable_env_cfg,
+  dog27_side_flip_stable_runner_cfg,
+)
 
 register_mjlab_task(
   task_id="Dog27-SideFlip",
@@ -287,5 +307,69 @@ register_mjlab_task(
   env_cfg=dog27_side_flip_env_cfg(boosted=True),
   play_env_cfg=dog27_side_flip_env_cfg(play=True, boosted=True),
   rl_cfg=dog27_side_flip_runner_cfg(boosted=True),
+  runner_cls=VelocityOnPolicyRunner,
+)
+
+register_mjlab_task(
+  task_id="Dog27-SideFlip-Idle",
+  env_cfg=dog27_side_flip_idle_env_cfg(),
+  play_env_cfg=dog27_side_flip_idle_env_cfg(play=True),
+  rl_cfg=dog27_side_flip_idle_runner_cfg(),
+  runner_cls=VelocityOnPolicyRunner,
+)
+
+register_mjlab_task(
+  task_id="Dog27-SideFlip-Heading",
+  env_cfg=dog27_side_flip_heading_env_cfg(),
+  play_env_cfg=dog27_side_flip_heading_env_cfg(play=True),
+  rl_cfg=dog27_side_flip_heading_runner_cfg(),
+  runner_cls=VelocityOnPolicyRunner,
+)
+
+register_mjlab_task(
+  task_id="Dog27-SideFlip-Balanced",
+  env_cfg=dog27_side_flip_balanced_env_cfg(),
+  play_env_cfg=dog27_side_flip_balanced_env_cfg(play=True),
+  rl_cfg=dog27_side_flip_balanced_runner_cfg(),
+  runner_cls=SideFlipBalancedRunner,
+)
+
+register_mjlab_task(
+  task_id="Dog27-SideFlip-EarlyHeading",
+  env_cfg=dog27_side_flip_early_heading_env_cfg(),
+  play_env_cfg=dog27_side_flip_early_heading_env_cfg(play=True),
+  rl_cfg=dog27_side_flip_early_heading_runner_cfg(),
+  runner_cls=VelocityOnPolicyRunner,
+)
+
+register_mjlab_task(
+  task_id="Dog27-SideFlip-Aligned",
+  env_cfg=dog27_side_flip_aligned_env_cfg(),
+  play_env_cfg=dog27_side_flip_aligned_env_cfg(play=True),
+  rl_cfg=dog27_side_flip_aligned_runner_cfg(),
+  runner_cls=VelocityOnPolicyRunner,
+)
+
+register_mjlab_task(
+  task_id="Dog27-SideFlip-Aligned-Idle",
+  env_cfg=dog27_side_flip_aligned_idle_env_cfg(),
+  play_env_cfg=dog27_side_flip_aligned_idle_env_cfg(play=True),
+  rl_cfg=dog27_side_flip_aligned_idle_runner_cfg(),
+  runner_cls=VelocityOnPolicyRunner,
+)
+
+register_mjlab_task(
+  task_id="Dog27-SideFlip-DefaultIdle",
+  env_cfg=dog27_side_flip_default_idle_env_cfg(),
+  play_env_cfg=dog27_side_flip_default_idle_env_cfg(play=True),
+  rl_cfg=dog27_side_flip_default_idle_runner_cfg(),
+  runner_cls=VelocityOnPolicyRunner,
+)
+
+register_mjlab_task(
+  task_id="Dog27-SideFlip-Stable",
+  env_cfg=dog27_side_flip_stable_env_cfg(),
+  play_env_cfg=dog27_side_flip_stable_env_cfg(play=True),
+  rl_cfg=dog27_side_flip_stable_runner_cfg(),
   runner_cls=VelocityOnPolicyRunner,
 )

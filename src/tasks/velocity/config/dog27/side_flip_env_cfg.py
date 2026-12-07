@@ -38,6 +38,10 @@ ATTEMPT_TIMEOUT_S = 3.0
 
 
 class SideFlipPositionAction(RecoveryPositionAction):
+    @property
+    def target_position(self):
+        return self._safe_target
+
     def process_actions(self, actions):
         phase = self._env.command_manager.get_term('side_roll').phase
         # Keep standing corrections local to the nominal pose while retaining
@@ -141,7 +145,8 @@ class SideFlipCommand(GreetingCommand):
         ids = env_ids[self.phase[env_ids] == IDLE]
         self.start_step[ids] = self._env.episode_length_buf[ids]
         self.phase[ids] = PUSH
-        self.previous_angle[ids] = roll_angle(self._env.scene['robot'].data.projected_gravity_b[ids])
+        robot = self._env.scene['robot'].data
+        self.previous_angle[ids] = roll_angle(robot.projected_gravity_b[ids])
         for state in (
             self.rotation, self.flight_time, self.useful_flight_time, self.stable_time,
             self.launch_speed, self.launch_root_speed, self.push_peak_vz, self.push_depth,
@@ -256,7 +261,9 @@ class SideFlipCommand(GreetingCommand):
         # Give ground starts a dense vertical objective before demanding spin.
         # In play and on assisted starts, evaluate the full flip immediately.
         ramp = min(max((env.common_step_counter - 6000) / 18000, 0.), 1.)
-        flip_weight = torch.where(self.seed_turn > 0., 1., ramp if self.cfg.automatic else 1.)
+        if not self.cfg.automatic or self.cfg.full_flip_from_start:
+            ramp = 1.
+        flip_weight = torch.where(self.seed_turn > 0., 1., ramp)
         jump_weight = 1. - flip_weight
         preload = push & (age < PRELOAD_S)
         drive = push & ~preload
@@ -343,6 +350,7 @@ class SideFlipCommand(GreetingCommand):
 
 @dataclass(kw_only=True)
 class SideFlipCommandCfg(GreetingCommandCfg):
+    full_flip_from_start: bool = False
     assisted_fraction: float = 0.25
     assisted_floor_fraction: float = 0.15
     assisted_ramp_steps: int = 36_000
@@ -579,7 +587,9 @@ def dog27_side_flip_env_cfg(play=False, *, boosted=False):
             'push_peak_com_vz_m_s', 'push_crouch_depth_m', 'push_timeout',
         )
     }
-    for name in ('standing_wheel_first', 'idle_pose_error_rad', 'idle_tilt_deg'):
+    for name in (
+        'standing_wheel_first', 'idle_pose_error_rad', 'idle_tilt_deg',
+    ):
         cfg.metrics[name] = MetricsTermCfg(
             func=flip_term, params={'name': name, **geometry}, reduce='max',
         )
@@ -588,8 +598,244 @@ def dog27_side_flip_env_cfg(play=False, *, boosted=False):
 
 def dog27_side_flip_runner_cfg(*, boosted=False):
     cfg = dog27_blind_ppo_runner_cfg()
-    cfg.experiment_name = 'dog27_side_flip_v11_boosted' if boosted else 'dog27_side_flip_v11'
+    cfg.experiment_name = 'dog27_side_flip_v11_boosted' if boosted else 'dog27_side_flip_33nm'
     cfg.actor.distribution_cfg['init_std'] = 0.30
     cfg.algorithm.gamma = 0.995
     cfg.clip_actions = 1.
+    return cfg
+
+
+def idle_action_jump(env):
+    term = env.command_manager.get_term('side_roll')
+    change = env.action_manager.action - env.action_manager.prev_action
+    return (term.phase == IDLE) * change.abs().amax(1)
+
+
+def idle_action_spike_cost(env):
+    return (idle_action_jump(env) - 0.10).clamp_min(0.).square()
+
+
+def dog27_side_flip_idle_env_cfg(play=False):
+    cfg = dog27_side_flip_env_cfg(play=play)
+    if not play:
+        cfg.episode_length_s = 20.
+        # Longer idle episodes consume more samples even at lower frequency.
+        cfg.commands['side_roll'].idle_episode_fraction = 0.06
+    cfg.rewards['idle_action_spike'] = RewardTermCfg(func=idle_action_spike_cost, weight=-4.)
+    cfg.metrics['idle_action_jump'] = MetricsTermCfg(func=idle_action_jump, reduce='max')
+    return cfg
+
+
+def dog27_side_flip_idle_runner_cfg():
+    cfg = dog27_side_flip_runner_cfg()
+    cfg.experiment_name = 'dog27_side_flip_33nm_idle'
+    return cfg
+
+
+def heading_angle(quaternion):
+    w, x, y, z = quaternion.unbind(-1)
+    return torch.atan2(2. * (x * y + w * z), 1. - 2. * (y.square() + z.square()))
+
+
+class SideFlipHeadingCommand(SideFlipCommand):
+    def __init__(self, cfg, env):
+        super().__init__(cfg, env)
+        self.start_xy = self.age.new_zeros((self.num_envs, 2))
+        self.start_heading = torch.zeros_like(self.age)
+
+    def trigger(self, env_ids):
+        ids = env_ids[self.phase[env_ids] == IDLE]
+        robot = self._env.scene['robot'].data
+        self.start_xy[ids] = robot.root_link_pos_w[ids, :2]
+        self.start_heading[ids] = heading_angle(robot.root_link_quat_w[ids])
+        super().trigger(env_ids)
+
+    def sample(self, legs, wheels):
+        new_step = self._sample_step != self._env.common_step_counter
+        terms = super().sample(legs, wheels)
+        if not new_step:
+            return terms
+        robot = self._env.scene['robot'].data
+        raw_heading = heading_angle(robot.root_link_quat_w) - self.start_heading
+        yaw_error = torch.atan2(raw_heading.sin(), raw_heading.cos()).abs()
+        ground_attempt = self.standing_attempt & (self.seed_turn == 0.)
+        maneuver = (self.phase == PUSH) | (self.phase == FLIGHT)
+        early_flip = (self.phase == PUSH) | ((self.phase == FLIGHT) & (self.rotation < math.pi))
+        recovering = self.phase == LAND
+        planar_error = (robot.root_link_pos_w[:, :2] - self.start_xy).norm(dim=1)
+        first_wheel_landing = terms['landing'] > 0.
+        settled = terms['success'] > 0.
+        # Require clean landing as before. Prefer less drift at that landing
+        # while allowing lateral travel during the push-off and flight.
+        terms.update(
+            heading_drift=ground_attempt * (maneuver | recovering) * (1. - yaw_error.cos()),
+            early_heading_drift=ground_attempt * early_flip * (1. - yaw_error.cos()),
+            early_heading_peak_deg=ground_attempt * early_flip * torch.rad2deg(yaw_error),
+            landing_offset=ground_attempt * first_wheel_landing * (planar_error / 0.3).clamp_max(2.) / self._env.step_dt,
+            settled_heading_deg=ground_attempt * settled * torch.rad2deg(yaw_error),
+            settled_offset_m=ground_attempt * settled * planar_error,
+            aligned_success=ground_attempt * terms['success'] * torch.exp(
+                -(yaw_error / math.radians(35.)).square()
+            ),
+        )
+        return terms
+
+
+@dataclass(kw_only=True)
+class SideFlipHeadingCommandCfg(SideFlipCommandCfg):
+    def build(self, env):
+        return SideFlipHeadingCommand(self, env)
+
+
+def _add_side_flip_heading_terms(cfg):
+    cfg.commands['side_roll'] = SideFlipHeadingCommandCfg(**vars(cfg.commands['side_roll']))
+    geometry = cfg.rewards['stand'].params
+    for name, weight in (('heading_drift', -6.), ('landing_offset', -0.6)):
+        cfg.rewards[name] = RewardTermCfg(func=flip_term, weight=weight, params={**geometry, 'name': name})
+    for name in ('settled_heading_deg', 'settled_offset_m'):
+        cfg.metrics[name] = MetricsTermCfg(func=flip_term, params={**geometry, 'name': name}, reduce='max')
+    return cfg
+
+
+def dog27_side_flip_heading_env_cfg(play=False):
+    return _add_side_flip_heading_terms(dog27_side_flip_idle_env_cfg(play=play))
+
+
+def dog27_side_flip_stable_env_cfg(play=False):
+    cfg = dog27_side_flip_env_cfg(play=play)
+    command = cfg.commands['side_roll']
+    command.full_flip_from_start = True
+    command.assisted_fraction = 0.
+    command.assisted_floor_fraction = 0.
+    _add_side_flip_heading_terms(cfg)
+    cfg.rewards['touchdown_quality'].weight = 4.
+    cfg.rewards['success'].weight = 12.
+    return cfg
+
+
+def dog27_side_flip_stable_runner_cfg():
+    cfg = dog27_side_flip_runner_cfg()
+    cfg.experiment_name = 'dog27_side_flip_33nm_stable'
+    cfg.algorithm.learning_rate = 1e-4
+    cfg.algorithm.schedule = 'fixed'
+    cfg.algorithm.entropy_coef = 0.001
+    return cfg
+
+
+def dog27_side_flip_early_heading_env_cfg(play=False):
+    cfg = dog27_side_flip_stable_env_cfg(play=play)
+    geometry = cfg.rewards['stand'].params
+    cfg.rewards['early_heading_drift'] = RewardTermCfg(
+        func=flip_term, weight=-12., params={**geometry, 'name': 'early_heading_drift'},
+    )
+    cfg.metrics['early_heading_peak_deg'] = MetricsTermCfg(
+        func=flip_term, params={**geometry, 'name': 'early_heading_peak_deg'}, reduce='max',
+    )
+    return cfg
+
+
+def dog27_side_flip_early_heading_runner_cfg():
+    cfg = dog27_side_flip_stable_runner_cfg()
+    cfg.experiment_name = 'dog27_side_flip_33nm_early_heading'
+    return cfg
+
+
+def dog27_side_flip_aligned_env_cfg(play=False):
+    cfg = dog27_side_flip_early_heading_env_cfg(play=play)
+    cfg.rewards['early_heading_drift'].weight = -16.
+    cfg.rewards['aligned_success'] = RewardTermCfg(
+        func=flip_term, weight=5., params={**cfg.rewards['success'].params, 'name': 'aligned_success'},
+    )
+    return cfg
+
+
+def dog27_side_flip_aligned_runner_cfg():
+    cfg = dog27_side_flip_early_heading_runner_cfg()
+    cfg.experiment_name = 'dog27_side_flip_33nm_aligned'
+    cfg.algorithm.learning_rate = 5e-5
+    return cfg
+
+
+def dog27_side_flip_heading_runner_cfg():
+    cfg = dog27_side_flip_idle_runner_cfg()
+    cfg.experiment_name = 'dog27_side_flip_33nm_heading'
+    return cfg
+
+
+@dataclass(kw_only=True)
+class SideFlipBalancedCommandCfg(SideFlipHeadingCommandCfg):
+    idle_teacher_checkpoint: str = (
+        'logs/rsl_rl/dog27_side_flip_33nm_idle/2026-12-07_20-01-25/model_299.pt'
+    )
+
+
+def idle_reference_error(env):
+    term = env.command_manager.get_term('side_roll')
+    with torch.no_grad():
+        reference = env.side_flip_idle_teacher(env.obs_buf).clamp(-1., 1.)
+    error = env.action_manager.action - reference
+    return (term.phase == IDLE) * error.square().mean(1)
+
+
+def dog27_side_flip_balanced_env_cfg(play=False):
+    cfg = dog27_side_flip_heading_env_cfg(play=play)
+    cfg.commands['side_roll'] = SideFlipBalancedCommandCfg(**vars(cfg.commands['side_roll']))
+    if not play:
+        cfg.rewards['idle_reference'] = RewardTermCfg(func=idle_reference_error, weight=-12.)
+    return cfg
+
+
+def dog27_side_flip_balanced_runner_cfg():
+    cfg = dog27_side_flip_heading_runner_cfg()
+    cfg.experiment_name = 'dog27_side_flip_33nm_balanced'
+    cfg.algorithm.learning_rate = 1e-4
+    cfg.algorithm.schedule = 'fixed'
+    cfg.algorithm.entropy_coef = 0.001
+    return cfg
+
+
+def dog27_side_flip_aligned_idle_env_cfg(play=False):
+    cfg = dog27_side_flip_aligned_env_cfg(play=play)
+    if not play:
+        cfg.episode_length_s = 27.
+        cfg.commands['side_roll'].idle_episode_fraction = 0.06
+    cfg.rewards['idle_pose'].weight = -95.
+    cfg.rewards['idle_motion'].weight = -2.
+    cfg.rewards['idle_action_spike'] = RewardTermCfg(func=idle_action_spike_cost, weight=-8.)
+    cfg.metrics['idle_action_jump'] = MetricsTermCfg(func=idle_action_jump, reduce='max')
+    return cfg
+
+
+def dog27_side_flip_aligned_idle_runner_cfg():
+    cfg = dog27_side_flip_aligned_runner_cfg()
+    cfg.experiment_name = 'dog27_side_flip_33nm_aligned_idle'
+    return cfg
+
+
+def idle_default_target_cost(env):
+    action = env.action_manager.get_term('joint_pos')
+    robot = env.scene['robot'].data
+    error = action.target_position - robot.default_joint_pos[:, action.target_ids]
+    squared_error = (error / 0.10).square()
+    idle = env.command_manager.get_term('side_roll').phase == IDLE
+    return idle * (squared_error.mean(1) + squared_error.amax(1))
+
+
+def idle_target_spike_cost(env):
+    action = env.action_manager.get_term('joint_pos')
+    target_step = action.target_velocity.abs().amax(1) * env.step_dt
+    idle = env.command_manager.get_term('side_roll').phase == IDLE
+    return idle * (target_step / 0.035 - 1.).clamp_min(0.).square()
+
+
+def dog27_side_flip_default_idle_env_cfg(play=False):
+    cfg = dog27_side_flip_aligned_idle_env_cfg(play=play)
+    cfg.rewards['idle_default_target'] = RewardTermCfg(func=idle_default_target_cost, weight=-3.)
+    cfg.rewards['idle_action_spike'] = RewardTermCfg(func=idle_target_spike_cost, weight=-3.)
+    return cfg
+
+
+def dog27_side_flip_default_idle_runner_cfg():
+    cfg = dog27_side_flip_aligned_idle_runner_cfg()
+    cfg.experiment_name = 'dog27_side_flip_33nm_default_idle'
     return cfg
