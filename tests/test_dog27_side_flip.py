@@ -3,6 +3,7 @@
 import math
 from types import SimpleNamespace
 
+import pytest
 import torch
 
 from src.tasks.velocity.config.dog27.side_flip_env_cfg import (
@@ -12,7 +13,8 @@ from src.tasks.velocity.config.dog27.side_flip_env_cfg import (
 )
 
 
-def test_only_airborne_rotation_counts_and_first_contact_freezes_it():
+@pytest.mark.parametrize('axis, direction', [(0, 1), (1, -1)])
+def test_only_airborne_rotation_counts_and_first_contact_freezes_it(axis, direction):
     size = 3
     robot = SimpleNamespace(
         projected_gravity_b=torch.tensor([[0., 0., -1.]]).repeat(size, 1),
@@ -38,14 +40,17 @@ def test_only_airborne_rotation_counts_and_first_contact_freezes_it():
         common_step_counter=0, episode_length_buf=torch.zeros(size, dtype=torch.long),
         action_manager=SimpleNamespace(action=torch.zeros(size, 12)),
     )
-    term = SideFlipCommandCfg(automatic=False, resampling_time_range=(5., 5.)).build(env)
+    term = SideFlipCommandCfg(
+        automatic=False, resampling_time_range=(5., 5.),
+        rotation_axis=axis, rotation_direction=direction,
+    ).build(env)
     term.trigger(torch.arange(size))
     legs = SimpleNamespace(joint_ids=list(range(12)))
     wheels = SimpleNamespace(joint_ids=list(range(12, 16)))
 
     def step(angles):
         angles = torch.tensor(angles)
-        robot.projected_gravity_b[:, 1] = -angles.sin()
+        robot.projected_gravity_b[:, 1 - axis] = -angles.sin()
         robot.projected_gravity_b[:, 2] = -angles.cos()
         env.common_step_counter += 1
         env.episode_length_buf += 1
@@ -58,7 +63,7 @@ def test_only_airborne_rotation_counts_and_first_contact_freezes_it():
     robot.root_link_lin_vel_w[:2, 2] = 2.
     robot.body_com_lin_vel_w[:2, 0, 2] = 1.
     robot.body_com_lin_vel_w[:2, 1, 2] = 0.6
-    robot.root_link_ang_vel_b[0, 0] = 10.
+    robot.root_link_ang_vel_b[0, axis] = direction * 10.
     terms = step([0., 0., 0.])
     assert term.phase[:2].tolist() == [FLIGHT, FLIGHT]
     assert terms['launch_lift'][0] > 0.

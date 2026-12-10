@@ -17,6 +17,9 @@ from src.tasks.velocity.config.dog27.backflip_env_cfg import (
 from src.tasks.velocity.config.dog27.backflip_reference_env_cfg import (
     dog27_backflip_reference_env_cfg, dog27_backflip_reference_runner_cfg,
 )
+from src.tasks.velocity.config.dog27.backflip_ppo_env_cfg import (
+    dog27_backflip_ppo_env_cfg, dog27_backflip_ppo_runner_cfg,
+)
 from src.tasks.velocity.rl import VelocityOnPolicyRunner
 
 DEFAULT_CHECKPOINT = ROOT / 'artifacts/dog27_backflip/reference_pushoff/model_1400.pt'
@@ -25,7 +28,7 @@ DEFAULT_CHECKPOINT = ROOT / 'artifacts/dog27_backflip/reference_pushoff/model_14
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--checkpoint', type=Path, default=DEFAULT_CHECKPOINT)
-    parser.add_argument('--variant', choices=('pitch14', 'reference', 'standard'))
+    parser.add_argument('--variant', choices=('pitch14', 'reference', 'standard', 'ppo'))
     parser.add_argument('--device', default='cuda:0')
     parser.add_argument('--gui-port', type=int, default=8777)
     parser.add_argument('--no-open-browser', action='store_true')
@@ -36,6 +39,14 @@ def main():
     variant = args.variant
     if variant is None:
         variant = 'reference' if args.checkpoint == DEFAULT_CHECKPOINT else 'pitch14'
+    if variant == 'ppo':
+        from greeting_gui import run_one_shot_demo
+
+        run_one_shot_demo(
+            args, dog27_backflip_ppo_env_cfg(play=True), dog27_backflip_ppo_runner_cfg(),
+            command_name='side_roll', camera_azimuth=90.,
+        )
+        return
     if variant == 'reference':
         cfg, agent = dog27_backflip_reference_env_cfg(play=True), dog27_backflip_reference_runner_cfg()
     else:

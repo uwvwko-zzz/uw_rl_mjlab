@@ -61,7 +61,6 @@ class SideFlipPositionActionCfg(RecoveryPositionActionCfg):
 
 
 def roll_angle(gravity):
-    # For positive roll, world gravity expressed in the robot frame has -Y.
     return torch.atan2(-gravity[:, 1], -gravity[:, 2])
 
 
@@ -84,12 +83,24 @@ def flight_critic_obs(env):
 
 
 class SideFlipCommand(GreetingCommand):
+    def flip_angle(self, gravity):
+        if self.cfg.rotation_axis == 0:
+            return roll_angle(gravity)
+        # A nose-up rotation about body -Y moves gravity toward body -X.
+        return torch.atan2(-gravity[:, 0], -gravity[:, 2])
+
+    def directed_spin(self, angular_velocity):
+        return angular_velocity[:, self.cfg.rotation_axis] * self.cfg.rotation_direction
+
     gui_title = 'Dog27 侧空翻'
     gui_button = '侧空翻一次'
     duration_s = ATTEMPT_TIMEOUT_S
 
     def __init__(self, cfg, env):
         super().__init__(cfg, env)
+        if cfg.rotation_axis == 1:
+            self.gui_title = 'Dog27 后空翻'
+            self.gui_button = '后空翻一次'
         self._command = torch.zeros(self.num_envs, 5, device=self.device)
         self.phase = torch.zeros_like(self.start_step)
         self.seed_turn = torch.zeros_like(self.age)
@@ -146,7 +157,7 @@ class SideFlipCommand(GreetingCommand):
         self.start_step[ids] = self._env.episode_length_buf[ids]
         self.phase[ids] = PUSH
         robot = self._env.scene['robot'].data
-        self.previous_angle[ids] = roll_angle(robot.projected_gravity_b[ids])
+        self.previous_angle[ids] = self.flip_angle(robot.projected_gravity_b[ids])
         for state in (
             self.rotation, self.flight_time, self.useful_flight_time, self.stable_time,
             self.launch_speed, self.launch_root_speed, self.push_peak_vz, self.push_depth,
@@ -198,7 +209,9 @@ class SideFlipCommand(GreetingCommand):
             self.push_depth, torch.where(push & grounded, STAND_BASE_HEIGHT - height, 0.),
             out=self.push_depth,
         )
-        spin = angular[:, 0]
+        axis = self.cfg.rotation_axis
+        perpendicular_axis = 1 - axis
+        spin = self.directed_spin(angular)
         departure = push & self.ever_supported & ~grounded
         launch = departure & ~body_hit & (vz > 0.35)
         self.phase.copy_(torch.where(launch, FLIGHT, self.phase))
@@ -206,10 +219,10 @@ class SideFlipCommand(GreetingCommand):
         self.launch_root_speed.copy_(torch.where(launch, velocity[:, 2], self.launch_root_speed))
         self.launch_spin.copy_(torch.where(launch, spin, self.launch_spin))
 
-        angle = roll_angle(gravity)
+        angle = self.flip_angle(gravity)
         delta = angle - self.previous_angle
         delta = torch.atan2(delta.sin(), delta.cos())
-        trackable = (gravity[:, 1:].square().sum(1) > 0.5) & (delta.abs() < 0.8)
+        trackable = (gravity[:, [perpendicular_axis, 2]].square().sum(1) > 0.5) & (delta.abs() < 0.8)
         touchdown = flight & (grounded | body_hit)
         # Include the last interval leading into contact, then freeze the turn.
         step = torch.where(flight & trackable, delta, 0.)
@@ -306,8 +319,8 @@ class SideFlipCommand(GreetingCommand):
             'useful_airtime': useful_airtime,
             'late_progress': late_progress / dt,
             'reverse': (-step).clamp_min(0.) / (FULL_TURN * dt),
-            'off_axis': active * (gravity[:, 0].square() + 0.02 * angular[:, 1:].square().sum(1)),
-            'drift': active * velocity[:, 0].square().clamp_max(4.),
+            'off_axis': active * (gravity[:, axis].square() + 0.02 * angular[:, [perpendicular_axis, 2]].square().sum(1)),
+            'drift': active * velocity[:, axis].square().clamp_max(4.),
             'landing': valid_landing / dt,
             'touchdown': touchdown,
             'touchdown_quality': wheel_first * touchdown_score / dt,
@@ -331,6 +344,7 @@ class SideFlipCommand(GreetingCommand):
             ).float(),
             'standing_landing': (native & land).float(),
             'standing_wheel_first': (native & wheel_first).float(),
+            'standing_body_contact_at_touchdown': (native & touchdown & body_hit).float(),
             'standing_success': (native & self.completed & ~self.failed).float(),
             'assisted_success': (~native & self.completed & ~self.failed).float(),
             'launch_speed_m_s': self.launch_speed,
@@ -350,6 +364,8 @@ class SideFlipCommand(GreetingCommand):
 
 @dataclass(kw_only=True)
 class SideFlipCommandCfg(GreetingCommandCfg):
+    rotation_axis: int = 0
+    rotation_direction: int = 1
     full_flip_from_start: bool = False
     assisted_fraction: float = 0.25
     assisted_floor_fraction: float = 0.15
@@ -359,6 +375,8 @@ class SideFlipCommandCfg(GreetingCommandCfg):
     max_idle_s: float = 2.5
 
     def build(self, env):
+        if (self.rotation_axis, self.rotation_direction) not in ((0, 1), (1, -1)):
+            raise ValueError('Expected positive roll or nose-up pitch.')
         if (
             not 0. <= self.assisted_fraction <= 1.
             or not 0. <= self.assisted_floor_fraction <= 1.
@@ -427,11 +445,13 @@ def reset_side_flip(env, env_ids):
         term.seed_turn[ids] = turn
         state[use_seed, 2] = height
         state[use_seed, 3] = (0.5 * turn).cos()
-        state[use_seed, 4] = (0.5 * turn).sin()
-        state[use_seed, 5:10] = 0.
+        state[use_seed, 4:10] = 0.
+        axis = term.cfg.rotation_axis
+        direction = term.cfg.rotation_direction
+        state[use_seed, 4 + axis] = direction * (0.5 * turn).sin()
         state[use_seed, 9] = vz
-        state[use_seed, 10] = spin
-        state[use_seed, 11:13] = 0.
+        state[use_seed, 10:13] = 0.
+        state[use_seed, 10 + axis] = direction * spin
     entity.write_root_state_to_sim(state, env_ids=env_ids)
 
 
@@ -461,7 +481,7 @@ def midair_clearance_reward(env, body_geoms):
     roll = term.rotation
     middle = (roll >= math.pi) & (roll < math.radians(300.))
     clearance = (collision_clearance(env, body_geoms) / 0.10).clamp(0., 1.)
-    spin = (env.scene['robot'].data.root_link_ang_vel_b[:, 0] / 8.).clamp(0., 1.)
+    spin = (term.directed_spin(env.scene['robot'].data.root_link_ang_vel_b) / 8.).clamp(0., 1.)
     return midair * middle * clearance * spin
 
 
