@@ -8,7 +8,7 @@ import subprocess
 import mujoco
 import numpy as np
 
-from src.tasks.velocity.config.dog27.backflip_mimic_env_cfg import (
+from scripts.dog_27.go2_reference_geometry import (
     DOG27_LEG_JOINT_NAMES, MOTION_DIR, REFERENCE_FILE, go2_joint_signs,
     go2w_backflip_robot_spec, go2w_backflip_standing_height, wheel_bottom_heights,
 )

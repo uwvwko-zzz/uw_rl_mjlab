@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 from mjlab.envs import ManagerBasedRlEnv
 from mjlab.rl import RslRlVecEnvWrapper
 
-from src.tasks.velocity.config.dog27.biped_env_cfg import (
+from src.tasks.velocity.config.dog27.biped.biped_env_cfg import (
     BIPED_LONGITUDINAL_LIMIT,
     WHEEL_LEGS,
     dog27_biped_env_cfg,

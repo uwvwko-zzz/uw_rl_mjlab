@@ -1,7 +1,6 @@
-"""Small flat-ground lateral extension of the validated stair task."""
-from dataclasses import dataclass
+"""Shared lateral rewards for TPOUT terrain training."""
 import torch
-from .stairs import StairVelocityCommand, StairVelocityCommandCfg, stair_contact_loss
+from .stairs import stair_contact_loss
 
 
 def flat_mask(env):
@@ -13,36 +12,6 @@ def flat_mask(env):
         if name=='flat':
             mask=terrain.terrain_types==index
     return mask
-
-
-class FlatLateralCommand(StairVelocityCommand):
-    def _resample_command(self,env_ids):
-        super()._resample_command(env_ids)
-        if not self.cfg.stair_sampling:
-            return
-        eligible=flat_mask(self._env)[env_ids] & ~self.is_standing_env[env_ids]
-        selected=eligible & (torch.rand(len(env_ids),device=self.device)<self.cfg.flat_lateral_fraction)
-        ids=env_ids[selected]
-        if not len(ids):return
-        self.raw_command[ids]=0.
-        magnitude=torch.empty(len(ids),device=self.device).uniform_(*self.cfg.flat_lateral_speed)
-        sign=torch.where(torch.rand(len(ids),device=self.device)<.5,-1.,1.)
-        self.raw_command[ids,1]=magnitude*sign
-        self.vel_command_b[ids]=self.raw_command[ids]
-        self.is_world_env[ids]=False
-        self.is_forward_env[ids]=False
-        # Retain the baseline command-resampling timer and all other samples.
-
-
-@dataclass(kw_only=True)
-class FlatLateralCommandCfg(StairVelocityCommandCfg):
-    flat_lateral_fraction: float=.5
-    # Retain low-speed requests and restore the medium-speed range in which
-    # the original policy demonstrated lateral stepping. Other commands retain
-    # their original ranges, sampling proportions and timers.
-    flat_lateral_speed: tuple[float,float]=(.15,1.0)
-
-    def build(self,env):return FlatLateralCommand(self,env)
 
 
 def flat_lateral_tracking(env,command_name,progress_scale_floor=.3,

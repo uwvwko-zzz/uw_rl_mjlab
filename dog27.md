@@ -109,7 +109,7 @@ Huber(x)=0.5x²（abs(x)≤1），否则abs(x)−0.5。不同任务中“平方�
 - **Critic（263 维）**：Cₜ，包含高度扫描、机身线速度和四轮接触信息。
 - **Teacher**：独立 PPO，训练中没有教师策略。
 
-配置：[env_cfgs.py](src/tasks/velocity/config/dog27/env_cfgs.py)。Actor=B×5=265，Critic=263；已去掉相位。
+配置：[env_cfgs.py](src/tasks/velocity/config/dog27/locomotion/env_cfgs.py)。Actor=B×5=265，Critic=263；已去掉相位。
 
 ### 地形与速度命令
 
@@ -165,7 +165,7 @@ Huber(x)=0.5x²（abs(x)≤1），否则abs(x)−0.5。不同任务中“平方�
 
 ### 当前地形课程v2
 
-源码：[performance_curriculum.py](src/tasks/velocity/config/dog27/mdp/performance_curriculum.py)。
+源码：[performance_curriculum.py](src/tasks/velocity/config/dog27/locomotion/mdp/performance_curriculum.py)。
 不再用“回合结束净位移超过5m”，也不再用最后一条命令估算整回合路程。
 
 **平地、坡道、波浪：** 换指令后留0.5s缓冲，累计至少5s有效数据。
@@ -208,7 +208,7 @@ Huber(x)=0.5x²（abs(x)≤1），否则abs(x)−0.5。不同任务中“平方�
 - **Critic（80 维）**：C₀ 的 `command` 后插入相同相位（2 维），末尾追加 `posture`（2 维）。
 - **Teacher**：独立 PPO。
 
-配置：[posture_env_cfg.py](src/tasks/velocity/config/dog27/posture_env_cfg.py)，[姿势合同](src/assets/robots/dog27/posture.py)。
+配置：[posture_env_cfg.py](src/tasks/velocity/config/dog27/posture/posture_env_cfg.py)，[姿势合同](src/assets/robots/dog27/posture.py)。
 仅平地，目标是正常站姿前后/侧移/转向、低趴前后/转向，低趴禁止侧移。
 
 ### 观测、姿势与命令
@@ -396,8 +396,8 @@ JumpRunner校验独立policy_contract，并保存/恢复全局跳跃课程等级
 - **Critic（264 维）**：C₀ → `height_scan`（187）→ `wheel_width`（1）。高度扫描位于基础项末尾，最后一项为完整轮胎横向包络宽度。
 - **Teacher**：独立 PPO。
 
-配置：[narrow_velocity_env_cfg.py](src/tasks/velocity/config/dog27/narrow_velocity_env_cfg.py)，
-[详细说明](src/tasks/velocity/config/dog27/README_narrow_velocity.md)。
+配置：[narrow_velocity_env_cfg.py](src/tasks/velocity/config/dog27/narrow_velocity/narrow_velocity_env_cfg.py)，
+[详细说明](src/tasks/velocity/config/dog27/narrow_velocity/README_narrow_velocity.md)。
 目标是按指令移动且完整轮胎横向包络<40cm，同时能登上10cm宽台阶；不强制沿独木桥指定路线行走。
 
 ### 观测、站姿和宽度定义
@@ -453,7 +453,6 @@ Actor=B×5=265维，腿角减**内收参考角**；Critic=264维，增加真实�
 宽度≥40cm、翻倒、机身碰撞为失败；地块相对XY超±5.5m为超时重置，不扣失败项。
 保留摩擦、质量/惯量、质心、电机参数/延迟、编码器、观测噪声；关闭推扰。
 使用普通[sim2sim.py](sim2sim/dog27/sim2sim.py)或RC27加载265维模型，通过元数据识别内收参考和每关节尺度。
-旧 `Dog27-Narrow-Bridge` 是历史路线任务，不是本节的当前窄轮距速度任务。
 
 <a id="wall"></a>
 
@@ -465,8 +464,8 @@ Actor=B×5=265维，腿角减**内收参考角**；Critic=264维，增加真实�
 - **Critic（263 维）**：Cₜ。越墙课程和奖励另行计算墙体与轮子的相对位置，该数据不作为单独观测项。
 - **Teacher**：独立 PPO。
 
-配置：[high_wall_env_cfg.py](src/tasks/velocity/config/dog27/high_wall_env_cfg.py)，
-[通过判定](src/tasks/velocity/config/dog27/mdp/stair_lane.py)，[独立课程](src/tasks/velocity/config/dog27/mdp/high_wall.py)。
+配置：[high_wall_env_cfg.py](src/tasks/velocity/config/dog27/high_wall/high_wall_env_cfg.py)，
+[通过判定](src/tasks/velocity/config/dog27/locomotion/mdp/stair_lane.py)，[独立课程](src/tasks/velocity/config/dog27/high_wall/mdp/high_wall.py)。
 与混合地形分开注册、单独实验目录；创建它不会自动移除混合地形中的10%高墙。
 
 ### 几何、观测与命令
@@ -526,9 +525,9 @@ Actor=B×5=265维，腿角减**内收参考角**；Critic=264维，增加真实�
 | Student Actor | B 的五帧历史（265）和独立深度张量 `[批量, 4, 48, 64]`。深度按从新到旧排列，分别为当前帧、80、160、240 ms 前。 |
 | Student Critic | 蒸馏训练没有独立 Critic。环境的 274 维特权组和本体历史一同用于冻结 Teacher 生成动作标签。 |
 
-配置：[stones_env_cfg.py](src/tasks/velocity/config/dog27/stones_env_cfg.py)，
-[相机合同](src/assets/robots/dog27/stones_vision.py)，[奖励/课程](src/tasks/velocity/config/dog27/mdp/stones_vision.py)，
-[详细说明](src/tasks/velocity/config/dog27/README_stones_vision.md)。
+配置：[stones_env_cfg.py](src/tasks/velocity/config/dog27/stones/stones_env_cfg.py)，
+[相机合同](src/assets/robots/dog27/stones_vision.py)，[奖励/课程](src/tasks/velocity/config/dog27/stones/mdp/stones_vision.py)，
+[详细说明](src/tasks/velocity/config/dog27/stones/README_stones_vision.md)。
 本任务当前按**真实渲染深度相机**实现，不是用高度扫描或桩坐标伪装视觉。
 
 ### 当前任务：观测与蒸馏
@@ -569,6 +568,8 @@ Student 及正式评估使用标准起点、六桩原始尺寸和固定桩位，
 <a id="ame-stones"></a>
 
 ## AME 梅花桩
+
+[环境配置](src/tasks/velocity/config/dog27/ame/env_cfg.py) · [训练参数](src/tasks/velocity/config/dog27/ame/rl_cfg.py) · [模型与 PPO](src/tasks/velocity/config/dog27/ame/model.py) · [随机地形与课程](src/tasks/velocity/config/dog27/ame/mdp/stones_ame.py)
 
 | 任务 ID | 训练和播放地形 |
 | --- | --- |
@@ -627,7 +628,7 @@ Actor 用 265 维本体历史加 268 维特权观测；特权包括基础高度�
 
 本地训练示例为 `PYTHONPATH=. python scripts/train.py Dog27-Gap-Teacher --env.scene.num-envs 4096`。
 评估：`PYTHONPATH=. python scripts/play.py Dog27-Gap-Teacher --checkpoint-file /path/to/model.pt --num-envs 1 --viewer viser`。
-Teacher 的 play 配置固定 80 cm。键盘 GUI 默认用旧权重测 60 cm，可通过 `--width-cm 80` 测 80 cm，并用 `--checkpoint` 指定对应权重。[任务配置](src/tasks/velocity/config/dog27/gap_env_cfg.py) · [PT 演示 GUI](sim2sim/dog27/gap_teacher_gui.py)
+Teacher 的 play 配置固定 80 cm。键盘 GUI 默认用旧权重测 60 cm，可通过 `--width-cm 80` 测 80 cm，并用 `--checkpoint` 指定对应权重。[任务配置](src/tasks/velocity/config/dog27/gap_platform/gap_env_cfg.py) · [PT 演示 GUI](sim2sim/dog27/gap_teacher_gui.py)
 
 <a id="platform-teacher"></a>
 
@@ -655,7 +656,7 @@ Teacher 的 play 配置固定 80 cm。键盘 GUI 默认用旧权重测 60 cm，�
 
 ### 训练与演示
 
-键盘 GUI 用 `--descent --height-cm 100` 测台上起步，用 `--height-cm 100` 测上台；用 `--checkpoint` 指定要评估的权重。[任务配置](src/tasks/velocity/config/dog27/platform_env_cfg.py) · [PT 演示 GUI](sim2sim/dog27/platform_teacher_gui.py)
+键盘 GUI 用 `--descent --height-cm 100` 测台上起步，用 `--height-cm 100` 测上台；用 `--checkpoint` 指定要评估的权重。[任务配置](src/tasks/velocity/config/dog27/gap_platform/platform_env_cfg.py) · [PT 演示 GUI](sim2sim/dog27/platform_teacher_gui.py)
 
 训练：`PYTHONPATH=. python scripts/train.py Dog27-Platform-Teacher --env.scene.num-envs 4096`。从已验证的 80 cm Teacher 权重续训时可设置 `DOG27_PLATFORM_WARM_CURRICULUM=1`，上台从 60/70/80 cm 混合起步，下台仍从 10 cm 起步；从零训练不要设置此变量。
 
@@ -693,7 +694,7 @@ Teacher 的 play 配置固定 80 cm。键盘 GUI 默认用旧权重测 60 cm，�
 
 ### 训练与演示
 
-以下命令显式指定当前配置默认使用的两份 Teacher。[训练配置](src/tasks/velocity/config/dog27/obstacle_student_env_cfg.py) · [蒸馏代码](src/tasks/velocity/config/dog27/obstacle_student_runner.py) · [ONNX 演示 GUI](sim2sim/dog27/gap_platform_sim2sim.py)
+以下命令显式指定当前配置默认使用的两份 Teacher。[训练配置](src/tasks/velocity/config/dog27/gap_platform/obstacle_student_env_cfg.py) · [蒸馏代码](src/tasks/velocity/config/dog27/gap_platform/obstacle_student_runner.py) · [ONNX 演示 GUI](sim2sim/dog27/gap_platform_sim2sim.py)
 
 ```bash
 DOG27_GAP_TEACHER=artifacts/dog27_gap_teacher/80cm_seeded/model_4800.pt \
@@ -731,7 +732,7 @@ PYTHONPATH=. python scripts/train.py Dog27-Gap-Platform-Student --env.scene.num-
 
 - 高度 **10–100 cm**，每级 **5 cm**。专项回合连续两次成功升一级、三次有效失败降一级。失败要求确有尝试，未接近或未尝试的回合不计入成功率分母。查看 `ascent_mean_height_m`、`ascent_level_100cm_fraction`、`ascent_evaluated_episodes` 和 `ascent_success_rate`。
 - 当前课程只考核上台。要验证某一高度的能力，锁定台高并从台下固定起点重复测试。
-- [配置](src/tasks/velocity/config/dog27/platform_env_cfg.py) · [奖励和课程](src/tasks/velocity/config/dog27/mdp/platform_training.py) · [PT 演示 GUI](sim2sim/dog27/platform_blind_gui.py)
+- [配置](src/tasks/velocity/config/dog27/platform_blind/env_cfg.py) · [PPO](src/tasks/velocity/config/dog27/platform_blind/rl_cfg.py) · [直线上台奖励](src/tasks/velocity/config/dog27/platform_blind/mdp/rewards.py) · [共享课程](src/tasks/velocity/config/dog27/gap_platform/mdp/platform_training.py) · [PT 演示 GUI](sim2sim/dog27/platform_blind_gui.py)
 
 ```bash
 python sim2sim/dog27/platform_blind_gui.py --checkpoint /path/to/model.pt --height-cm 70
@@ -764,7 +765,7 @@ GUI 用 W/S 前后、A/D 横移、Q/E 转向。高度滑条覆盖 10–100 cm，
 | `standing_spin` / `standing_drift` / `standing_target_rate` | −0.40 / −0.35 / −0.25 | 约束站起来后的旋转、平移和腿目标变化 |
 | `effort` / `action_rate` / `joint_limits` / `body_spin` | −0.60 / −0.06 / −2 / −0.04 | 约束出力、动作变化、关节超限和机身旋转 |
 
-每回合 8 s，超时或越出训练区域终止。用 `recovered` 和起立后的漂移、角速度对比不同倒姿下的效果。GUI 可切地形、调倾倒角、方向和朝向。[任务配置](src/tasks/velocity/config/dog27/recovery_env_cfg.py) · [验证脚本](sim2sim/dog27/recovery_sim2sim.py)
+每回合 8 s，超时或越出训练区域终止。用 `recovered` 和起立后的漂移、角速度对比不同倒姿下的效果。GUI 可切地形、调倾倒角、方向和朝向。[任务配置](src/tasks/velocity/config/dog27/recovery/recovery_env_cfg.py) · [验证脚本](sim2sim/dog27/recovery_sim2sim.py)
 
 <a id="biped"></a>
 
@@ -801,7 +802,7 @@ GUI 用 W/S 前后、A/D 横移、Q/E 转向。高度滑条覆盖 10–100 cm，
 - [轨迹优化脚本](scripts/dog_27/optimize_biped_trajectory.py) 在仿真中搜索受限的后轮驱动和差速残差，用多次回放对比原轨迹和候选。验收检查速度追踪误差、速度变化 RMS、姿态角速度 RMS、低速占比及轨迹有效性，并将轨迹和指标一起保存为 NPZ。
 - 优化轨迹用于第二阶段策略再训练。仓库中可见 `model_2800_upright_forward_steady.pt` 和 `model_2800_forward_trajectory_bc.pt`，评估时记录具体文件。轨迹脚本的输出是数据，GUI 加载 PT 策略并由该策略接管运动和零指令控制。
 
-[训练配置](src/tasks/velocity/config/dog27/biped_env_cfg.py) · [PT 演示 GUI](sim2sim/dog27/biped_gui.py)。按 B 切换四轮与双轮状态，W/S 前后、Q/E 转向，四轮时可用 A/D 横移。
+[训练配置](src/tasks/velocity/config/dog27/biped/biped_env_cfg.py) · [PT 演示 GUI](sim2sim/dog27/biped_gui.py)。按 B 切换四轮与双轮状态，W/S 前后、Q/E 转向，四轮时可用 A/D 横移。
 
 <a id="greeting"></a>
 
@@ -822,7 +823,7 @@ GUI 用 W/S 前后、A/D 横移、Q/E 转向。高度滑条覆盖 10–100 cm，
 
 ### 课程与评估
 
-训练回合 18 s。先练 **12 cm** 抬腿和三轮支撑，按默认每轮 24 个策略步计算，从约第 **300** 轮到第 **2200** 轮逐渐提高到 **25 cm**，同时打开挥手轨迹奖励、增大挥幅并收紧支撑稳定约束。日志里可用 `target_lift_height_m` 查看课程目标、`supported_clearance_m` 查看三轮支撑时的抬腿高度、`wave_on_target` 查看符合支撑和高度要求的轨迹命中帧。配置及完整奖励权重见 [greeting_env_cfg.py](src/tasks/velocity/config/dog27/greeting_env_cfg.py)。
+训练回合 18 s。先练 **12 cm** 抬腿和三轮支撑，按默认每轮 24 个策略步计算，从约第 **300** 轮到第 **2200** 轮逐渐提高到 **25 cm**，同时打开挥手轨迹奖励、增大挥幅并收紧支撑稳定约束。日志里可用 `target_lift_height_m` 查看课程目标、`supported_clearance_m` 查看三轮支撑时的抬腿高度、`wave_on_target` 查看符合支撑和高度要求的轨迹命中帧。配置及完整奖励权重见 [greeting_env_cfg.py](src/tasks/velocity/config/dog27/greeting/greeting_env_cfg.py)。
 
 ### 训练与演示
 
@@ -857,7 +858,7 @@ python sim2sim/dog27/greeting_gui.py --checkpoint /path/to/model.pt
 | 翻滚（2.55 s 内完成） | 按重力投影展开角度，分段目标依次为 90°、180°、270°、360°。Smooth L1 惩罚角度落后（−2），新进度给分（+5），反转扣分（−2）。首次通过前三个里程碑分别奖励 +0.6、+1.2、+1.2。允许侧面和背面接触地面。 |
 | 翻正与恢复 | 累计旋转达到约 348.5° 且机身翻正，发放一次性 +2.5 并启动恢复。四轮同时接地、翻正角度与机身高度达标、腿角 RMS 误差低于 0.12 rad、机身线速度低于 0.20 m/s、角速度低于 0.50 rad/s、轮速 RMS 低于 1.5 rad/s，连续满足 0.20 s 后发放站稳奖励。 |
 
-单次指令窗口为 3.75 s。未在 2.55 s 内达到整圈判定会触发失败终止，成功恢复奖励只在整圈之后生效。训练在平地自动采样触发，无升降级课程。用 `roll_passed_90/180/270`、`roll_full_turn` 和 `roll_completed` 分别检查翻转进度、整圈和站稳。[训练配置](src/tasks/velocity/config/dog27/side_roll_env_cfg.py)
+单次指令窗口为 3.75 s。未在 2.55 s 内达到整圈判定会触发失败终止，成功恢复奖励只在整圈之后生效。训练在平地自动采样触发，无升降级课程。用 `roll_passed_90/180/270`、`roll_full_turn` 和 `roll_completed` 分别检查翻转进度、整圈和站稳。[训练配置](src/tasks/velocity/config/dog27/side_roll/side_roll_env_cfg.py)
 
 ### 训练与演示
 
@@ -943,10 +944,9 @@ JumpRunner另外保存/恢复全局jump_curriculum，因此跳跃课程的续训
 
 | 任务 | Actor | Critic | Teacher |
 | --- | --- | --- | --- |
-| `Dog27-Flat-Blind` | B 的 `command` 后插入相位（2），各项 5 帧，共 275 维 | C₀ 的 `command` 后插入相位（2），共 78 维 | 独立 PPO |
-| `Dog27-Narrow-Bridge` | B 的五帧历史，265 维 | C₀ → 高度扫描（187）→ 桥相对几何 `bridge_relative(5)`，268 维 | 独立 PPO |
+| 平地共享配置（未注册） | B 的 `command` 后插入相位（2），各项 5 帧，共 275 维 | C₀ 的 `command` 后插入相位（2），共 78 维 | 供其他动作复用 |
 
-旧桥任务仍注册以兼容历史模型，当前窄轮距训练使用 `Dog27-Narrow-Velocity`。
+旧桥任务已取消注册，当前窄轮距训练使用 `Dog27-Narrow-Velocity`。
 
 - 通用地形旧ONNX275维（B＋相位）与当前265维模型需分清；现有模型不会随着源码修改自动改变。
 - stair_lane/stair_lane20以及它们的强制直行、中心对齐、停滞/登顶奖励，不在当前通用任务配置中。
@@ -960,13 +960,13 @@ JumpRunner另外保存/恢复全局jump_curriculum，因此跳跃课程的续训
 ## 关键源文件导航与核对方式
 
 - [任务注册](src/tasks/velocity/config/dog27/__init__.py)、[跳跃注册](src/tasks/jump/config/dog27/__init__.py)
-- [共同基础环境](src/tasks/velocity/velocity_env_cfg.py)、[Dog27基础覆盖](src/tasks/velocity/config/dog27/env_cfgs.py)
+- [共同基础环境](src/tasks/velocity/velocity_env_cfg.py)、[Dog27基础覆盖](src/tasks/velocity/config/dog27/locomotion/env_cfgs.py)
 - [基础轮腿奖励](src/tasks/velocity/config/yqz_000/mdp/wheel_rewards.py)、[TPin3核](src/tasks/jump/mdp/tpin3_kernels.py)
-- [普通课程v2](src/tasks/velocity/config/dog27/mdp/performance_curriculum.py)、[分地形统计](src/tasks/velocity/config/dog27/mdp/terrain_diagnostics.py)
-- [高墙几何和逐轮判定](src/tasks/velocity/config/dog27/mdp/stair_lane.py)、[独立高墙课程](src/tasks/velocity/config/dog27/mdp/high_wall.py)
-- [窄轮距](src/tasks/velocity/config/dog27/mdp/narrow_velocity.py)、[轮胎包络](src/tasks/velocity/config/dog27/mdp/narrow_bridge.py)
-- [姿态命令/奖励](src/tasks/velocity/config/dog27/mdp/posture.py)、[跳跃命令](src/tasks/jump/mdp/commands.py)
-- [视觉地形/图像/奖励](src/tasks/velocity/config/dog27/mdp/stones_vision.py)、[视觉导出](src/tasks/velocity/config/dog27/stones_runner.py)
+- [普通课程v2](src/tasks/velocity/config/dog27/locomotion/mdp/performance_curriculum.py)、[分地形统计](src/tasks/velocity/config/dog27/locomotion/mdp/terrain_diagnostics.py)
+- [高墙几何和逐轮判定](src/tasks/velocity/config/dog27/locomotion/mdp/stair_lane.py)、[独立高墙课程](src/tasks/velocity/config/dog27/high_wall/mdp/high_wall.py)
+- [窄轮距](src/tasks/velocity/config/dog27/narrow_velocity/mdp/narrow_velocity.py)、[轮胎包络](src/tasks/velocity/config/dog27/locomotion/mdp/wheel_geometry.py)
+- [姿态命令/奖励](src/tasks/velocity/config/dog27/posture/mdp/posture.py)、[跳跃命令](src/tasks/jump/mdp/commands.py)
+- [视觉地形/图像/奖励](src/tasks/velocity/config/dog27/stones/mdp/stones_vision.py)、[视觉导出](src/tasks/velocity/config/dog27/stones/stones_runner.py)
 
 核对一项奖励，应先加载最终任务配置，检查 `cfg.rewards`，再看其func和params，不要只看父类或README历史描述。
 核对观测，应同时检查任务项顺序、history_length、噪声/scale、ONNX输入列表、参考角和动作尺度。

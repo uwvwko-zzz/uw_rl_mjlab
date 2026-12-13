@@ -2,8 +2,8 @@
 import mujoco
 import numpy as np
 import pytest
-from src.tasks.velocity.config.dog27.mdp.stair_lane import HighWallCfg
-from src.tasks.velocity.config.dog27.env_cfgs import dog27_rough_blind_env_cfg
+from src.tasks.velocity.config.dog27.locomotion.mdp.stair_lane import HighWallCfg
+from src.tasks.velocity.config.dog27.locomotion.env_cfgs import dog27_rough_blind_env_cfg
 
 @pytest.mark.parametrize('difficulty,height',[(0.,.05),(.325,.175),(.65,.30)])
 def test_wall_dimensions(difficulty,height):
@@ -29,7 +29,7 @@ def test_rough_wall_weight_and_blind_observations():
 def test_crossing_once_and_reject_bypass():
     import torch
     from types import SimpleNamespace as S
-    from src.tasks.velocity.config.dog27.mdp.stair_lane import update_wall_progress, WALL_X
+    from src.tasks.velocity.config.dog27.locomotion.mdp.stair_lane import update_wall_progress, WALL_X
     positions=torch.zeros(2,4,3);positions[:,:,2]=.097
     robot=S(data=S(body_link_pos_w=positions,projected_gravity_b=torch.tensor([[0.,0.,-1.]]*2)),
             find_bodies=lambda *a,**kw:(list(range(4)),None))

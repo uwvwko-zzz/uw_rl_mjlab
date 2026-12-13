@@ -2,7 +2,7 @@ import numpy as np
 import torch
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg
 from scripts.dog_27.search_backflip_tuck import TuckSearch, path_gap
-from src.tasks.velocity.config.dog27.backflip_arc_env_cfg import (
+from src.tasks.velocity.config.dog27.backflip.backflip_arc_env_cfg import (
     START, VIA, TUCK, TUCK_INERTIA, turn_estimate,
 )
 

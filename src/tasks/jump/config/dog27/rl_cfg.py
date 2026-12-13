@@ -1,4 +1,4 @@
-from src.tasks.velocity.config.dog27.rl_cfg import dog27_blind_ppo_runner_cfg
+from src.tasks.velocity.config.dog27.locomotion.rl_cfg import dog27_blind_ppo_runner_cfg
 
 
 def dog27_runjump_ppo_cfg():

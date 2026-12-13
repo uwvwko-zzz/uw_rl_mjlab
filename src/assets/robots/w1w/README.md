@@ -4,7 +4,7 @@
 `w1w_constants.py`: mjlab robot entity and actuator configuration.
 `urdf/`, `xmls/`, `meshes/`: canonical robot assets for training and validation.
 
-W1W task configuration, PPO configuration and MDP helpers are independent copies under `src/tasks/velocity/config/w1w/`. They do not import Go2W robot or task modules; shared mjlab and project velocity infrastructure remains shared.
+The W1W training tasks have been removed. Robot assets and standalone playback tools are retained.
 
 Conversion and kinematic validation retain their commands:
 

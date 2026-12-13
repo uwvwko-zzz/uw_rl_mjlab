@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 import torch
-from src.tasks.velocity.config.dog27.mdp.tracking import yaw_rate_error
-from src.tasks.velocity.config.dog27.env_cfgs import dog27_rough_blind_env_cfg, dog27_flat_blind_env_cfg
+from src.tasks.velocity.config.dog27.locomotion.mdp.tracking import yaw_rate_error
+from src.tasks.velocity.config.dog27.locomotion.env_cfgs import dog27_rough_blind_env_cfg, dog27_flat_blind_env_cfg
 
 
 def test_yaw_cost_tracks_command_and_penalizes_large_errors():

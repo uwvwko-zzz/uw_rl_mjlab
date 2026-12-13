@@ -15,11 +15,9 @@ from mjlab.envs import ManagerBasedRlEnv
 from mjlab.rl import RslRlVecEnvWrapper
 from runtime_control.runtime import DEFAULT_SCHEMA
 
-from src.tasks.velocity.config.dog27.mdp import stones_ame
-from src.tasks.velocity.config.dog27.stones_ame_env_cfg import (
-    dog27_ame_stones_env_cfg,
-    dog27_ame_stones_runner_cfg,
-)
+from src.tasks.velocity.config.dog27.ame.env_cfg import dog27_ame_stones_env_cfg
+from src.tasks.velocity.config.dog27.ame.mdp import stones_ame
+from src.tasks.velocity.config.dog27.ame.rl_cfg import dog27_ame_stones_runner_cfg
 from src.tasks.velocity.rl import VelocityOnPolicyRunner
 
 DEFAULT_CHECKPOINT = ROOT / 'artifacts/dog27_ame_stones_random/model_900.pt'

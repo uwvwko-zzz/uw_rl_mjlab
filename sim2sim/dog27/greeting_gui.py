@@ -13,7 +13,7 @@ from mjlab.envs import ManagerBasedRlEnv
 from mjlab.rl import RslRlVecEnvWrapper
 from runtime_control import ActionSpec
 
-from src.tasks.velocity.config.dog27.greeting_env_cfg import (
+from src.tasks.velocity.config.dog27.greeting.greeting_env_cfg import (
     dog27_greeting_env_cfg,
     dog27_greeting_runner_cfg,
 )

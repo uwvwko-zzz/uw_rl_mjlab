@@ -2,9 +2,15 @@ import math
 from types import SimpleNamespace
 
 import torch
-from mjlab.tasks.registry import load_env_cfg, load_rl_cfg
-from src.tasks.velocity.config.dog27.backflip_clean_env_cfg import (
-    clean_finish, next_pressure, self_contact,
+
+from src.tasks.velocity.config.dog27.backflip.backflip_clean_env_cfg import (
+    clean_finish,
+    dog27_backflip_clean_env_cfg,
+    next_pressure,
+    self_contact,
+)
+from src.tasks.velocity.config.dog27.backflip.backflip_fold_env_cfg import (
+    dog27_backflip_fold_env_cfg,
 )
 
 
@@ -34,14 +40,12 @@ def test_contact_earlier_in_attempt_disqualifies_even_if_standing_now():
 
 
 def test_native_clean_config():
-    task = 'Dog27-Backflip-Clean'
-    assert not load_rl_cfg(task).resume
     for play in (True, False):
-        cfg = load_env_cfg(task, play=play)
+        cfg = dog27_backflip_clean_env_cfg(play=play)
         assert cfg.commands['side_roll'].assisted_fraction == 0.
         assert cfg.scene.entities['robot'].collisions[0].conaffinity == 1
         assert 'front_fold' not in cfg.rewards
         assert 'clean_success' in cfg.metrics
         assert 'standing_success' in cfg.metrics
         assert cfg.rewards['clean_tuck'].weight == 2.
-    assert 'front_fold' in load_env_cfg('Dog27-Backflip-Fold').rewards
+    assert 'front_fold' in dog27_backflip_fold_env_cfg().rewards

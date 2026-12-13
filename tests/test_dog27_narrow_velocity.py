@@ -5,7 +5,7 @@ import numpy as np
 import torch
 import src.tasks
 from mjlab.tasks.registry import load_env_cfg
-from src.tasks.velocity.config.dog27.mdp import narrow_velocity as n
+from src.tasks.velocity.config.dog27.narrow_velocity.mdp import narrow_velocity as n
 
 
 class Scene(dict):

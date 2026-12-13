@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 import torch
 
-from src.tasks.velocity.config.dog27.side_flip_env_cfg import (
+from src.tasks.velocity.config.dog27.side_flip.side_flip_env_cfg import (
     FLIGHT,
     LAND,
     SideFlipCommandCfg,

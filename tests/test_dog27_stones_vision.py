@@ -3,8 +3,8 @@ import numpy as np
 import torch
 import mujoco
 from src.assets.robots.dog27.stones_vision import camera_quat,stone_layout
-from src.tasks.velocity.config.dog27.mdp.stones_vision import SteppingStonesCfg,preprocess_depth,course_state,update_course,ground_failure
-from src.tasks.velocity.config.dog27.stones_env_cfg import dog27_stones_vision_env_cfg,dog27_stones_vision_ppo_runner_cfg
+from src.tasks.velocity.config.dog27.stones.mdp.stones_vision import SteppingStonesCfg,preprocess_depth,course_state,update_course,ground_failure
+from src.tasks.velocity.config.dog27.stones.stones_env_cfg import dog27_stones_vision_env_cfg,dog27_stones_vision_ppo_runner_cfg
 
 
 def test_camera_points_forward_and_down_with_correct_image_up():
@@ -103,7 +103,7 @@ def test_stones_must_be_landed_on_in_course_order_by_the_lead_wheel():
 def test_rc_teacher_and_student_use_unmodified_competition_geometry():
     from pathlib import Path
     import xml.etree.ElementTree as ET
-    from src.tasks.velocity.config.dog27.stones_env_cfg import dog27_rc_stones_env_cfg
+    from src.tasks.velocity.config.dog27.stones.stones_env_cfg import dog27_rc_stones_env_cfg
     xml=Path(__file__).resolve().parents[1]/'sim2sim/dog27/maps/obstacle_course_2027.xml'
     boxes=ET.parse(xml).findall(".//body[@name='stepping_stones']/geom")
     for teacher in (True,False):
@@ -147,7 +147,7 @@ def test_extended_surface_counts_as_right_one_only_on_early_levels():
 
 
 def test_depth_history_lags_and_per_environment_reset():
-    from src.tasks.velocity.config.dog27.mdp.stones_vision import depth_history_observation
+    from src.tasks.velocity.config.dog27.stones.mdp.stones_vision import depth_history_observation
     camera=S(data=S(depth=torch.zeros((2,1,1,1))))
     env=S(scene={'front_depth':camera},num_envs=2,device='cpu',common_step_counter=0)
     for step in range(13):

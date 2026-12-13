@@ -43,10 +43,10 @@ _WHEEL_COLLISION_GEOM_NAMES = (
 )
 
 
-def tpout_rough_blind_env_cfg(
+def _base_env_cfg(
   play: bool = False,
 ) -> ManagerBasedRlEnvCfg:
-  """Create a blind, history-based TPOUT rough-terrain task."""
+  """Set up the robot, observations and shared velocity rewards."""
   cfg = make_velocity_env_cfg()
 
   cfg.sim.mujoco.ccd_iterations = 100
@@ -365,55 +365,12 @@ def tpout_rough_blind_env_cfg(
 
 
 def tpout_descent_curriculum_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
-  """Staged 7500 baseline with actual descending-course grading and exposure."""
-  from .mdp.descent_curriculum import DescentCourseCommandCfg, descent_course_levels
-  cfg = tpout_multiterrain_env_cfg(play)
-  source = cfg.commands['twist']
-  cfg.commands['twist'] = DescentCourseCommandCfg(**{
-    field: getattr(source, field) for field in source.__dataclass_fields__})
-  terrains = cfg.scene.terrain.terrain_generator.sub_terrains
-  terrains['pyramid_stairs'].proportion = .25
-  terrains['pyramid_stairs_inv'].proportion = .35
-  if not play:
-    cfg.curriculum['terrain_levels'].func = descent_course_levels
-  return cfg
-
-
-def tpout_flat_blind_env_cfg(
-  play: bool = False,
-) -> ManagerBasedRlEnvCfg:
-  """Create a blind TPOUT flat task for staged training and debugging."""
-  cfg = tpout_rough_blind_env_cfg(play=play)
-
-  assert cfg.scene.terrain is not None
-  cfg.scene.terrain.terrain_type = "plane"
-  cfg.scene.terrain.terrain_generator = None
-  cfg.scene.sensors = tuple(
-    sensor for sensor in (cfg.scene.sensors or ()) if sensor.name != "terrain_scan"
-  )
-  cfg.observations["critic"].terms.pop("height_scan")
-  cfg.curriculum.pop("terrain_levels", None)
-  cfg.rewards.pop("commanded_uphill_progress", None)
-
-  cfg.sim.mujoco.ccd_iterations = 50
-  cfg.sim.contact_sensor_maxmatch = 64
-  cfg.rewards["leg_motion_penalty"].weight = -0.15
-
-  twist_cmd = cfg.commands["twist"]
-  assert isinstance(twist_cmd, UniformVelocityCommandCfg)
-  twist_cmd.ranges.lin_vel_x = (-0.5, 1.0)
-  twist_cmd.ranges.ang_vel_z = (-1.0, 1.0)
-
-  return cfg
-
-
-def tpout_stairs_blind_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
-  """Controlled three-riser course; preserve parking, torque and smoothness costs."""
+  """TPOUT multi-terrain locomotion with ascent and descent grading."""
   from copy import deepcopy
+  from .mdp.descent_curriculum import DescentCourseCommandCfg, descent_course_levels
   from .mdp import stairs as stair_mdp
 
-  # The original rough task remains available as an ablation baseline.
-  cfg = deepcopy(tpout_rough_blind_env_cfg(play=play))
+  cfg = _base_env_cfg(play=play)
   from src.assets.robots.tpout.tpout_constants import get_stairs_spec
   cfg.scene.entities["robot"].spec_fn = get_stairs_spec
   # Validated with 4096 environments across all seven terrain levels.
@@ -425,7 +382,7 @@ def tpout_stairs_blind_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   gen.curriculum = True  # Explicit row heights and type indices, including play.
   gen.num_rows = 7
   terrain.max_init_terrain_level = 1
-  proportions = {'flat': .20, 'pyramid_stairs': .10, 'pyramid_stairs_inv': .50,
+  proportions = {'flat': .20, 'pyramid_stairs': .25, 'pyramid_stairs_inv': .35,
                  'random_rough': .10, 'hf_pyramid_slope': .05,
                  'hf_pyramid_slope_inv': 0., 'wave_terrain': .05}
   for name, proportion in proportions.items():
@@ -434,14 +391,14 @@ def tpout_stairs_blind_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   for name in ('pyramid_stairs', 'pyramid_stairs_inv'):
     gen.sub_terrains[name].step_height_range = (.05, .05 + .15 / gen.difficulty_range[1])
   command = cfg.commands['twist']
-  cfg.commands['twist'] = stair_mdp.StairVelocityCommandCfg(**{
+  cfg.commands['twist'] = DescentCourseCommandCfg(**{
     field: getattr(command, field) for field in command.__dataclass_fields__
   }, stair_sampling=not play)
   # Keep the initial general command range; stair sampling becomes mixed only
   # after the individual environment reaches row 5. No iteration-based jumps.
   cfg.curriculum.pop('command_vel', None)
   if not play:
-    cfg.curriculum['terrain_levels'].func = stair_mdp.stair_course_levels
+    cfg.curriculum['terrain_levels'].func = descent_course_levels
     cfg.terminations['stair_course_completed'] = TerminationTermCfg(
       func=stair_mdp.stair_course_completed, time_out=True,
       params={'command_name': 'twist'})
@@ -451,56 +408,11 @@ def tpout_stairs_blind_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     func=stair_mdp.stair_traversal, weight=0.5,
     params={'command_name': 'twist', 'sensor_name': 'wheel_ground_contact',
             'required_steps': 3, 'hold_time': 0.2}), **cfg.rewards}
-  cfg.rewards['wheel_contact_loss'].func = stair_mdp.stair_contact_loss
   cfg.rewards['body_orientation_l2'].func = stair_mdp.stair_orientation_cost
   cfg.rewards['body_orientation_l2'].params['command_name'] = 'twist'
-  return cfg
 
-
-def tpout_balanced_blind_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
-  """Train pure lateral stepping alongside the existing stair task."""
-  from .mdp.balanced import BalancedVelocityCommandCfg, lateral_tracking, lateral_stair_contact_loss
-  cfg = tpout_stairs_blind_env_cfg(play)
-  command = cfg.commands['twist']
-  cfg.commands['twist'] = BalancedVelocityCommandCfg(**{
-    field: getattr(command, field) for field in command.__dataclass_fields__})
-  cfg.commands['twist'].ranges.lin_vel_y = (-.5, .5)
-  cfg.commands['twist'].rel_forward_envs = .2
-  proportions = {'flat': .40, 'pyramid_stairs': .05, 'pyramid_stairs_inv': .40,
-                'random_rough': .05, 'hf_pyramid_slope': .05,
-                'hf_pyramid_slope_inv': 0., 'wave_terrain': .05}
-  for name, value in proportions.items():
-    cfg.scene.terrain.terrain_generator.sub_terrains[name].proportion = value
-  cfg.rewards['lateral_tracking'] = RewardTermCfg(
-    func=lateral_tracking, weight=2., params={'command_name': 'twist'})
-  cfg.rewards['wheel_contact_loss'].func = lateral_stair_contact_loss
-  return cfg
-
-
-def tpout_stairs_lateral_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
-  """Old stair baseline plus flat-only pure lateral samples and tracking."""
-  from .mdp.lateral_patch import FlatLateralCommandCfg, flat_lateral_tracking, lateral_start_contact_loss
-  cfg=tpout_stairs_blind_env_cfg(play)
-  command=cfg.commands['twist']
-  cfg.commands['twist']=FlatLateralCommandCfg(**{
-    field:getattr(command,field) for field in command.__dataclass_fields__})
-  cfg.rewards['flat_lateral_tracking']=RewardTermCfg(
-    func=flat_lateral_tracking,weight=1.,
-    params={'command_name':'twist','progress_scale_floor':.3,
-            'forward_scale':.3,'yaw_scale':.5,
-            'forward_tolerance':.05,'yaw_tolerance':.1})
-  cfg.rewards['wheel_contact_loss'].func=lateral_start_contact_loss
-  return cfg
-
-
-def tpout_multiterrain_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
-  """All-terrain velocity commands, retaining dedicated forward stair episodes."""
-  from .mdp.multiterrain import MultiTerrainCommandCfg, multiterrain_lateral_tracking
+  from .mdp.multiterrain import multiterrain_lateral_tracking
   from .mdp.lateral_patch import lateral_start_contact_loss
-  cfg = tpout_stairs_blind_env_cfg(play)
-  command = cfg.commands['twist']
-  cfg.commands['twist'] = MultiTerrainCommandCfg(**{
-    field: getattr(command, field) for field in command.__dataclass_fields__})
   cfg.commands['twist'].ranges.lin_vel_y = (-1., 1.)
   cfg.commands['twist'].rel_world_envs = 0.
   cfg.rewards['lateral_tracking'] = RewardTermCfg(
@@ -511,7 +423,6 @@ def tpout_multiterrain_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
   cfg.rewards['wheel_contact_loss'].func = lateral_start_contact_loss
   cfg.rewards['wheel_contact_loss'].params['all_terrains'] = True
   # Preserve the successful baseline during acquisition, then refine globally.
-  from copy import deepcopy
   from .mdp.stability_schedule import locomotion_ready_stability
   cfg.rewards['stability_refinement'] = RewardTermCfg(
     func=locomotion_ready_stability, weight=-.2,

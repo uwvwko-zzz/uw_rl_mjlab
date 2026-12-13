@@ -3,10 +3,10 @@ import argparse
 from pathlib import Path
 
 from gap_teacher_gui import ROOT, run_keyboard_gui
-from src.tasks.velocity.config.dog27.obstacle_student_env_cfg import (
+from src.tasks.velocity.config.dog27.gap_platform.obstacle_student_env_cfg import (
     dog27_obstacle_student_env_cfg, dog27_obstacle_student_runner_cfg,
 )
-from src.tasks.velocity.config.dog27.mdp import gap, platform
+from src.tasks.velocity.config.dog27.gap_platform.mdp import gap, platform
 
 DEFAULT_CHECKPOINT = ROOT / 'artifacts/dog27_gap_platform_student/model_1900.pt'
 

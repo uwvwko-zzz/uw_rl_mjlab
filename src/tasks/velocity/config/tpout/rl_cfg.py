@@ -7,7 +7,7 @@ from mjlab.rl import (
 )
 
 
-def tpout_blind_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+def tpout_descent_curriculum_runner_cfg() -> RslRlOnPolicyRunnerCfg:
   """Create a conservative PPO configuration for the 16-DoF TPOUT policy."""
   return RslRlOnPolicyRunnerCfg(
     logger="tensorboard",
@@ -40,42 +40,8 @@ def tpout_blind_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
       desired_kl=0.01,
       max_grad_norm=0.5,
     ),
-    experiment_name="tpout_blind_velocity",
+    experiment_name="tpout_descent_curriculum_velocity",
     save_interval=100,
     num_steps_per_env=24,
     max_iterations=10001,
   )
-
-
-def tpout_stairs_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
-  cfg = tpout_blind_ppo_runner_cfg()
-  cfg.experiment_name = 'tpout_stairs_velocity'
-  return cfg
-
-
-def tpout_balanced_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
-  cfg = tpout_stairs_ppo_runner_cfg()
-  cfg.experiment_name = 'tpout_balanced_velocity'
-  # The .01 entropy experiment drove std from .3 to .73 and collapsed episodes.
-  # Keep the original entropy coefficient and bound exploration, not actions.
-  cfg.algorithm.entropy_coef = .002
-  cfg.actor.distribution_cfg['std_range'] = (.05, .3)
-  return cfg
-
-
-def tpout_stairs_lateral_runner_cfg() -> RslRlOnPolicyRunnerCfg:
-  cfg=tpout_stairs_ppo_runner_cfg()
-  cfg.experiment_name='tpout_stairs_lateral_velocity'
-  return cfg
-
-
-def tpout_multiterrain_runner_cfg() -> RslRlOnPolicyRunnerCfg:
-  cfg = tpout_stairs_ppo_runner_cfg()
-  cfg.experiment_name = 'tpout_multiterrain_velocity'
-  return cfg
-
-
-def tpout_descent_curriculum_runner_cfg() -> RslRlOnPolicyRunnerCfg:
-  cfg = tpout_multiterrain_runner_cfg()
-  cfg.experiment_name = 'tpout_descent_curriculum_velocity'
-  return cfg

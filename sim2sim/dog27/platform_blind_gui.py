@@ -4,15 +4,13 @@ import argparse
 from pathlib import Path
 
 from gap_teacher_gui import ROOT, run_keyboard_gui
-from src.tasks.velocity.config.dog27.mdp.platform import (
+from src.tasks.velocity.config.dog27.gap_platform.mdp.platform import (
     MIN_HEIGHT,
     TEACHER_LEVELS,
     TEACHER_MAX_HEIGHT,
 )
-from src.tasks.velocity.config.dog27.platform_env_cfg import (
-    dog27_platform_blind_env_cfg,
-    dog27_platform_blind_runner_cfg,
-)
+from src.tasks.velocity.config.dog27.platform_blind.env_cfg import dog27_platform_blind_env_cfg
+from src.tasks.velocity.config.dog27.platform_blind.rl_cfg import dog27_platform_blind_runner_cfg
 
 DEFAULT_CHECKPOINT = (
     ROOT / 'logs/rsl_rl/dog27_platform_blind'

@@ -2,7 +2,7 @@
 
 from greeting_gui import ROOT, parse_demo_args, run_one_shot_demo
 
-from src.tasks.velocity.config.dog27.side_roll_env_cfg import (
+from src.tasks.velocity.config.dog27.side_roll.side_roll_env_cfg import (
     dog27_side_roll_env_cfg,
     dog27_side_roll_runner_cfg,
 )

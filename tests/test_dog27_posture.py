@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import mujoco
 import numpy as np
 import torch
+from src.tasks.velocity.config.dog27.locomotion.env_cfgs import dog27_flat_blind_env_cfg
 from mjlab.tasks.registry import load_env_cfg
 from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
 
@@ -16,7 +17,7 @@ from src.assets.robots.dog27.posture import (
     CROUCH_BASE_HEIGHT,
     LEG_JOINT_NAMES,
 )
-from src.tasks.velocity.config.dog27.mdp.posture import (
+from src.tasks.velocity.config.dog27.posture.mdp.posture import (
     PostureCommandCfg,
     PostureVelocityCommandCfg,
     clearance_penalty,
@@ -134,7 +135,7 @@ def test_low_velocity_mask_applies_after_gui_override():
 
 def test_new_task_does_not_change_existing_task_commands():
     low = load_env_cfg("Dog27-Flat-Posture")
-    old = load_env_cfg("Dog27-Flat-Blind")
+    old = dog27_flat_blind_env_cfg()
     assert "posture" in low.commands and "posture" not in old.commands
     assert low.scene.terrain.terrain_type == "plane"
     assert low.scene.terrain.terrain_generator is None
@@ -197,7 +198,7 @@ def test_zero_command_costs_cover_both_modes_and_release_during_transition():
 
 def test_still_tuning_scoped_to_posture_task():
     posture = load_env_cfg('Dog27-Flat-Posture')
-    ordinary = load_env_cfg('Dog27-Flat-Blind')
+    ordinary = dog27_flat_blind_env_cfg()
     assert posture.commands['twist'].rel_standing_envs == .35
     assert ordinary.commands['twist'].rel_standing_envs != .35
     assert posture.rewards['zero_command_leg_motion'].weight == -.02

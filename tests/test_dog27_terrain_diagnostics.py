@@ -1,6 +1,6 @@
 from types import SimpleNamespace as S
 import torch
-from src.tasks.velocity.config.dog27.mdp.terrain_diagnostics import log_terrain_progress
+from src.tasks.velocity.config.dog27.locomotion.mdp.terrain_diagnostics import log_terrain_progress
 
 
 def test_per_type_levels_and_episode_weighted_wall_counts():

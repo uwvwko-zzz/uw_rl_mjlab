@@ -8,10 +8,9 @@
 
 | 机器人 | 任务 ID 或任务类型 | 当前 mjlab 1.6 默认导入 |
 | --- | --- | --- |
-| [Dog27](dog27.md) | `Dog27-Flat-Blind`、`Dog27-Rough-Blind` | 是 |
+| [Dog27](dog27.md) | `Dog27-Rough-Blind` | 是 |
 | YQZ-000 | `YQZ-000-Flat-Blind`、`YQZ-000-Rough-Blind` | 是 |
-| TPOUT | `TPOUT-Flat-Blind`、`TPOUT-Rough-Blind`，以及楼梯、多地形等变体 | 是 |
-| W1W | `W1W-Flat-Blind`、`W1W-Rough-Blind` | 否 |
+| TPOUT | `TPOUT-Descent-Curriculum-Blind` 多地形上下楼梯课程 | 是 |
 | Go2W | `Unitree-Go2W-Flat-Blind`、`Unitree-Go2W-Rough-Blind` | 否 |
 | AllTest6 | 平地、站立行走、精细控制及零指令等变体 | 否 |
 | Unitree A2、As2、Go2、G1、G1-23Dof、H1_2、H2、R1 | 各有 `Unitree-<机器人>-Flat` 和 `Unitree-<机器人>-Rough` 速度任务 | 否 |
@@ -31,10 +30,10 @@ python scripts/list_envs.py
 python scripts/list_envs.py --keyword Dog27
 
 # 训练；更多参数使用对应任务的 --help 查看
-python scripts/train.py Dog27-Flat-Blind
+python scripts/train.py Dog27-Rough-Blind
 
 # 播放训练检查点；更多参数使用对应任务的 --help 查看
-python scripts/play.py Dog27-Flat-Blind --checkpoint-file /path/to/model.pt
+python scripts/play.py Dog27-Rough-Blind --checkpoint-file /path/to/model.pt
 ```
 
 训练与播放依赖 mjlab 和对应的仿真、计算环境；项目的依赖版本见 [setup.py](setup.py)。
@@ -47,4 +46,4 @@ python scripts/play.py Dog27-Flat-Blind --checkpoint-file /path/to/model.pt
 - `sim2sim/`：机器人专属仿真播放与转换工具；运行时生成文件放在对应机器人目录的 `generated/` 下。
 - `logs/`：训练日志、检查点、导出的模型和相关配置。
 
-W1W 的 HIMLoco 模型转换与播放见 [sim2sim/w1w/README.md](sim2sim/w1w/README.md)。该模型接口与本项目的 mjlab W1W 任务不同。
+W1W 的 HIMLoco 模型转换与播放见 [sim2sim/w1w/README.md](sim2sim/w1w/README.md)。

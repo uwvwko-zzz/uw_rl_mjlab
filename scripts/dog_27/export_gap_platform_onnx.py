@@ -18,8 +18,8 @@ from src.assets.robots.dog27.gap_platform_vision import (
     CAMERA_FOVY, CAMERA_POS, CAMERA_QUAT, VISION_CONTRACT,
 )
 from src.assets.robots.dog27.stones_vision import DEPTH_HISTORY_LAGS
-from src.tasks.velocity.config.dog27.obstacle_student_env_cfg import dog27_obstacle_student_runner_cfg
-from src.tasks.velocity.config.dog27.stones_runner import vision_metadata
+from src.tasks.velocity.config.dog27.gap_platform.obstacle_student_env_cfg import dog27_obstacle_student_runner_cfg
+from src.tasks.velocity.config.dog27.stones.stones_runner import vision_metadata
 from sim2sim.dog27.player import robot_profile
 
 

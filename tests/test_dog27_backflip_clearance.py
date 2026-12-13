@@ -1,7 +1,11 @@
 import torch
-from mjlab.tasks.registry import load_env_cfg, load_rl_cfg, load_runner_cls
-from src.tasks.velocity.config.dog27.backflip_clearance_env_cfg import (
-    ClearanceRunner, wheel_gap,
+
+from src.tasks.velocity.config.dog27.backflip.backflip_clearance_env_cfg import (
+    dog27_backflip_clearance_env_cfg,
+    wheel_gap,
+)
+from src.tasks.velocity.config.dog27.backflip.backflip_contact_env_cfg import (
+    dog27_backflip_contact_env_cfg,
 )
 
 
@@ -12,13 +16,10 @@ def test_wheel_gap_distinguishes_tread_and_axle():
 
 
 def test_finetune_preserves_policy_interface_and_landing_rewards():
-    task = 'Dog27-Backflip-Clearance'
-    base = load_env_cfg('Dog27-Backflip-Contact')
-    assert load_runner_cls(task) is ClearanceRunner
-    assert load_rl_cfg(task).algorithm.schedule == 'fixed'
+    base = dog27_backflip_contact_env_cfg()
     assert 'mature' not in base.rewards['liftoff'].params
     for play in (False, True):
-        cfg = load_env_cfg(task, play=play)
+        cfg = dog27_backflip_clearance_env_cfg(play=play)
         assert cfg.rewards['liftoff'].params['mature']
         for group in ('actor', 'critic'):
             assert list(cfg.observations[group].terms) == list(base.observations[group].terms)

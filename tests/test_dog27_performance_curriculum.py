@@ -1,6 +1,6 @@
 import torch
 import pytest
-from src.tasks.velocity.config.dog27.mdp.performance_curriculum import outcome,reset_performance,state_for
+from src.tasks.velocity.config.dog27.locomotion.mdp.performance_curriculum import outcome,reset_performance,state_for
 
 
 def test_tracking_uses_quality_not_final_distance():
@@ -30,8 +30,8 @@ def test_reset_does_not_clear_streaks_or_other_envs():
 
 
 def test_only_rough_uses_performance_course():
-    from src.tasks.velocity.config.dog27.env_cfgs import dog27_rough_blind_env_cfg,dog27_flat_blind_env_cfg
-    from src.tasks.velocity.config.dog27.mdp.performance_curriculum import performance_curriculum
+    from src.tasks.velocity.config.dog27.locomotion.env_cfgs import dog27_rough_blind_env_cfg,dog27_flat_blind_env_cfg
+    from src.tasks.velocity.config.dog27.locomotion.mdp.performance_curriculum import performance_curriculum
     c=dog27_rough_blind_env_cfg()
     assert c.curriculum['terrain_levels'].func is performance_curriculum
     assert 'course_performance' in c.metrics
@@ -41,7 +41,7 @@ def test_only_rough_uses_performance_course():
 @pytest.mark.parametrize('gravity',[[0.,0.,-1.],[.5592,0.,-.8290]])
 def test_stairs_count_stable_new_heights_and_cannot_repeat_one_step(gravity):
     from types import SimpleNamespace as S
-    from src.tasks.velocity.config.dog27.mdp.performance_curriculum import collect_performance
+    from src.tasks.velocity.config.dog27.locomotion.mdp.performance_curriculum import collect_performance
     class Scene(dict): pass
     pos=torch.zeros(1,4,3);pos[:,:,2]=.097
     robot=S(data=S(body_link_pos_w=pos,projected_gravity_b=torch.tensor([gravity]),
@@ -64,7 +64,7 @@ def test_stairs_count_stable_new_heights_and_cannot_repeat_one_step(gravity):
 
 def test_two_successes_promote_three_failures_demote_and_top_stays_top():
     from types import SimpleNamespace as S
-    from src.tasks.velocity.config.dog27.mdp.performance_curriculum import performance_curriculum
+    from src.tasks.velocity.config.dog27.locomotion.mdp.performance_curriculum import performance_curriculum
     terrain=S(cfg=S(terrain_generator=S(sub_terrains={'flat':None},num_rows=3)),terrain_types=torch.zeros(2,dtype=torch.long),terrain_levels=torch.tensor([0,2]))
     def update(ids,up,down):terrain.terrain_levels[ids]=(terrain.terrain_levels[ids]+up.long()-down.long()).clamp(0,2)
     terrain.update_env_origins=update
@@ -82,7 +82,7 @@ def test_two_successes_promote_three_failures_demote_and_top_stays_top():
 
 def test_downstairs_counts_downward_levels_without_requiring_ascent():
     from types import SimpleNamespace as S
-    from src.tasks.velocity.config.dog27.mdp.performance_curriculum import record_stair_steps
+    from src.tasks.velocity.config.dog27.locomotion.mdp.performance_curriculum import record_stair_steps
     env=S(num_envs=1,device='cpu');s=state_for(env)
     stable=torch.tensor([True]);height=torch.tensor([.1])
     for h in [0.,-.1,-.2,-.3]:
@@ -96,7 +96,7 @@ def test_downstairs_counts_downward_levels_without_requiring_ascent():
 
 def test_airborne_spawn_then_landing_does_not_count_downstairs():
     from types import SimpleNamespace as S
-    from src.tasks.velocity.config.dog27.mdp.performance_curriculum import record_stair_steps
+    from src.tasks.velocity.config.dog27.locomotion.mdp.performance_curriculum import record_stair_steps
     env=S(num_envs=1,device='cpu');s=state_for(env);height=torch.tensor([.025])
     for _ in range(8):record_stair_steps(s,torch.full((1,4),.2),height,torch.tensor([False]),.02)
     for _ in range(8):record_stair_steps(s,torch.zeros(1,4),height,torch.tensor([True]),.02)
@@ -113,7 +113,7 @@ def test_rough_uses_mean_error_instead_of_all_axes_instantaneous_pass_fraction()
 
 def test_downhill_qualified_steps_drive_course_success():
     from types import SimpleNamespace as S
-    from src.tasks.velocity.config.dog27.mdp.performance_curriculum import performance_curriculum
+    from src.tasks.velocity.config.dog27.locomotion.mdp.performance_curriculum import performance_curriculum
     terrain=S(cfg=S(terrain_generator=S(sub_terrains={'pyramid_stairs':None},num_rows=3)),terrain_types=torch.zeros(1,dtype=torch.long),terrain_levels=torch.zeros(1,dtype=torch.long))
     def update(ids,up,down):terrain.terrain_levels[ids]=(terrain.terrain_levels[ids]+up.long()-down.long()).clamp(0,2)
     terrain.update_env_origins=update
@@ -126,7 +126,7 @@ def test_downhill_qualified_steps_drive_course_success():
 
 def test_split_support_during_movement_never_accumulates_stall():
     from types import SimpleNamespace as S
-    from src.tasks.velocity.config.dog27.mdp.performance_curriculum import update_stall
+    from src.tasks.velocity.config.dog27.locomotion.mdp.performance_curriculum import update_stall
     s=state_for(S(num_envs=2,device='cpu'))
     for _ in range(350):update_stall(s,torch.tensor([True,True]),torch.tensor([True,False]),.02)
     assert s['stall_peak'][0]==0

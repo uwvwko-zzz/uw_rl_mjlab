@@ -5,8 +5,8 @@ import numpy as np
 import torch
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg
 
-from src.tasks.velocity.config.dog27.mdp import stones_ame
-from src.tasks.velocity.config.dog27.stones_ame_model import AmeModel, MapEncoder
+from src.tasks.velocity.config.dog27.ame.mdp import stones_ame
+from src.tasks.velocity.config.dog27.ame.model import AmeModel, MapEncoder
 
 
 def generate_course(seed, difficulty=1.0):

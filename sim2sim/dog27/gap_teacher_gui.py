@@ -23,8 +23,8 @@ from runtime_control import ActionSpec
 from sim2sim.dog27 import player as shared
 from sim2sim.dog27.depth_panel import DEPTH_HTML
 from src.tasks.velocity.rl import VelocityOnPolicyRunner
-from src.tasks.velocity.config.dog27.gap_env_cfg import dog27_gap_teacher_env_cfg, dog27_gap_teacher_runner_cfg
-from src.tasks.velocity.config.dog27.mdp.gap import MAX_WIDTH, MIN_WIDTH, TEACHER_MAX_WIDTH
+from src.tasks.velocity.config.dog27.gap_platform.gap_env_cfg import dog27_gap_teacher_env_cfg, dog27_gap_teacher_runner_cfg
+from src.tasks.velocity.config.dog27.gap_platform.mdp.gap import MAX_WIDTH, MIN_WIDTH, TEACHER_MAX_WIDTH
 
 DEFAULT_CHECKPOINT = ROOT / 'artifacts/dog27_gap_teacher/60cm_recovery/model_3100.pt'
 

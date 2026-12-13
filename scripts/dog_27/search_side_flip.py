@@ -13,7 +13,7 @@ from mjlab.utils.lab_api.math import quat_apply, quat_apply_inverse
 from torch.nn.functional import interpolate
 
 from src.assets.robots.dog27.pose import LEG_ORDER
-from src.tasks.velocity.config.dog27.side_flip_env_cfg import (
+from src.tasks.velocity.config.dog27.side_flip.side_flip_env_cfg import (
     dog27_side_flip_env_cfg,
     dog27_side_flip_runner_cfg,
 )
@@ -26,7 +26,11 @@ STANDING_SECONDS = 0.6
 
 
 def make_env(num_envs, device, seed, *, boosted=False):
-    cfg = dog27_side_flip_env_cfg(play=True, boosted=boosted)
+    cfg = dog27_side_flip_env_cfg(play=True)
+    if boosted:
+        thigh = cfg.scene.entities['robot'].articulation.actuators[1]
+        thigh.effort_limit *= 1.30
+        thigh.saturation_effort *= 1.30
     cfg.seed = seed
     cfg.scene.num_envs = num_envs
     # Preserve the task's failure and success checks while allowing the

@@ -1,7 +1,7 @@
 # Dog27 GUI sim2sim
 
 平地站立／收腿低姿态切换使用独立训练任务 `Dog27-Flat-Posture`，训练和切换回放入口见
-[双姿态任务说明](../../src/tasks/velocity/config/dog27/README_posture.md)。
+[双姿态任务说明](../../src/tasks/velocity/config/dog27/posture/README_posture.md)。
 该任务生成 285 维输入的新策略，使用任务的 Viser 播放器切换姿态。
 
 ```bash

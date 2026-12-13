@@ -18,7 +18,7 @@ Teacher 的 Actor 可以读到仿真高度扫描、真实机身速度、轮地�
 | 4 个轮关节 | 顺序 FR、FL、RR、RL，动作比例为 `+30、−30、+30、−30` rad/s，速度目标限幅 ±42.9351 rad/s |
 | 标称驱动器 | 腿关节位置控制刚度 80、阻尼 2。髋、小腿和轮子为 17 N·m、约 42.94 rad/s，大腿为 60 N·m、约 20.94 rad/s |
 
-PPO 的 16 维动作包含腿和轮两组。策略可以用轮子跟踪纵向速度，也可以调腿改变支撑和姿态。课程只改变地形，不改动作接口。[机器人与驱动器](../src/assets/robots/dog27/dog27_constants.py) · [基础动作配置](../src/tasks/velocity/config/dog27/env_cfgs.py)
+PPO 的 16 维动作包含腿和轮两组。策略可以用轮子跟踪纵向速度，也可以调腿改变支撑和姿态。课程只改变地形，不改动作接口。[机器人与驱动器](../src/assets/robots/dog27/dog27_constants.py) · [基础动作配置](../src/tasks/velocity/config/dog27/locomotion/env_cfgs.py)
 
 ## Actor 和 Critic 观测
 
@@ -58,7 +58,7 @@ Actor 按 `actor → critic` 的顺序拼接两个观测组，输入 **533 维**
 | 12 | `gap_edges` | 5 | 两条沟沿在机身水平坐标系内的相对偏移和沟宽 |
 | | 合计 | **268** | |
 
-`gap_edges` 来自已知的仿真地形。以出生点为坐标原点，沟中心在 `x=1 m`。用两条沿的世界 X 坐标各减去机身 X，得到带符号距离 `d_left, d_right`，各自裁到 ±4 m。每个距离乘以 `[cos(heading), −sin(heading)]` 得到两个分量，最后拼上宽度。两个沿按地形的 X 顺序排列，因此机器人换边或转身后，数组顺序仍保持一致。平地的五个数全为 0。具体特权还有轮地接触和真值线速度，因而 Teacher 可以结合沟沿距离与当前支撑决定何时调腿。[观测组配置](../src/tasks/velocity/config/dog27/env_cfgs.py) · [沟沿观测实现](../src/tasks/velocity/config/dog27/mdp/gap.py)
+`gap_edges` 来自已知的仿真地形。以出生点为坐标原点，沟中心在 `x=1 m`。用两条沿的世界 X 坐标各减去机身 X，得到带符号距离 `d_left, d_right`，各自裁到 ±4 m。每个距离乘以 `[cos(heading), −sin(heading)]` 得到两个分量，最后拼上宽度。两个沿按地形的 X 顺序排列，因此机器人换边或转身后，数组顺序仍保持一致。平地的五个数全为 0。具体特权还有轮地接触和真值线速度，因而 Teacher 可以结合沟沿距离与当前支撑决定何时调腿。[观测组配置](../src/tasks/velocity/config/dog27/locomotion/env_cfgs.py) · [沟沿观测实现](../src/tasks/velocity/config/dog27/gap_platform/mdp/gap.py)
 
 ## 速度指令和训练采样
 
@@ -68,7 +68,7 @@ Actor 按 `actor → critic` 的顺序拼接两个观测组，输入 **533 维**
 - Reset 时出生附近的 X、Y 各扰动 ±0.15 m，偏航扰动 ±0.12 rad。腿和轮从默认关节角、零关节速度开始。
 - 训练起始随机化四轮摩擦系数 0.3–1.6、编码器偏差 ±0.015 rad、质量和惯性、基座 COM 各轴 ±0.05 m、驱动增益倍率 0.8–1.2 和电机强度倍率 0.9–1.1。每 5–6 s 还会施加基座速度扰动。GUI play 只保留 reset 事件。
 
-平地样本和停止、横移、转向指令确保 Teacher 也学习普通移动。课程只根据跨沟相关回合更新，因此这些样本可以和高难度跨沟并存。[指令与事件配置](../src/tasks/velocity/config/dog27/gap_env_cfg.py)
+平地样本和停止、横移、转向指令确保 Teacher 也学习普通移动。课程只根据跨沟相关回合更新，因此这些样本可以和高难度跨沟并存。[指令与事件配置](../src/tasks/velocity/config/dog27/gap_platform/gap_env_cfg.py)
 
 ## 完整奖励表
 
@@ -95,7 +95,7 @@ Actor 按 `actor → critic` 的顺序拼接两个观测组，输入 **533 维**
 | `zero_command_wheel_velocity` | −0.04 | 近零指令时惩罚轮速平方均值 |
 | `zero_command_drift` | −1.0 | 近零指令时惩罚机身三轴线速度和角速度。分别用 0.05 m/s、0.1 rad/s 归一化平方后，经 `x/(1+x)` 饱和 |
 
-三项额外的近零指令奖励都由 `‖cmd_xy‖ + |cmd_yaw| ≤ 0.02` 门控。落地恢复项直接约束弹跳和摆动，前后左右仍由当前速度指令决定。[沟壑奖励配置](../src/tasks/velocity/config/dog27/gap_env_cfg.py) · [零指令奖励实现](../src/tasks/velocity/config/dog27/mdp/narrow_bridge.py)
+三项额外的近零指令奖励都由 `‖cmd_xy‖ + |cmd_yaw| ≤ 0.02` 门控。落地恢复项直接约束弹跳和摆动，前后左右仍由当前速度指令决定。[沟壑奖励配置](../src/tasks/velocity/config/dog27/gap_platform/gap_env_cfg.py) · [零指令奖励实现](../src/tasks/velocity/config/dog27/locomotion/mdp/zero_command.py)
 
 ## 一次成功跨沟怎么判
 
@@ -103,7 +103,7 @@ Actor 按 `actor → critic` 的顺序拼接两个观测组，输入 **533 维**
 2. **记录尝试。** 把机身速度指令旋转到世界坐标。沿跨沟方向的指令分量需朝向对岸且大于 0.10 m/s，同时有轮子进入沟沿附近 0.30 m 的区域。满足这些条件的时间累加为 `attempt`。
 3. **确认对岸支撑。** 四轮都到对岸并连续满足支撑和姿态条件 3 个策略步，即 60 ms，且回合中有过有效尝试，才发出成功奖励。确认后启动落地恢复计时并将 `gap_crossed` 置为 1。成功后回合可以继续跟踪指令。
 
-仅靠机身中心越过沟沿会把尚未站稳的动作算作成功。用四轮、岸面高度和连续支撑判定，可以避免把沟底接触或短暂弹跳误计为跨沟完成。[跨越状态机](../src/tasks/velocity/config/dog27/mdp/gap.py)
+仅靠机身中心越过沟沿会把尚未站稳的动作算作成功。用四轮、岸面高度和连续支撑判定，可以避免把沟底接触或短暂弹跳误计为跨沟完成。[跨越状态机](../src/tasks/velocity/config/dog27/gap_platform/mdp/gap.py)
 
 ## 地形课程和终止
 
@@ -118,7 +118,7 @@ Actor 按 `actor → critic` 的顺序拼接两个观测组，输入 **533 维**
 
 升降发生在回合重置时，范围 0–14 级。两次成功或三次失败的计数只跨**被评估回合**连续，忽略的回合不会断开计数。这样一个偶发失误不会立刻降级，一次成功也不会立即把环境推到更难的宽度。
 
-终止包括 20 s 超时、基座倾斜超过 70°、非轮部位非法接触（阈值 10 N）、有沟地块的基座高度小于岸面上方 0.18 m，以及越出地块有效边界。越界按超时处理，地块局部坐标边界为 `x∈[−2.75,4.75] m` 和 `|y|≤3.50 m`。[课程和终止实现](../src/tasks/velocity/config/dog27/mdp/gap.py)
+终止包括 20 s 超时、基座倾斜超过 70°、非轮部位非法接触（阈值 10 N）、有沟地块的基座高度小于岸面上方 0.18 m，以及越出地块有效边界。越界按超时处理，地块局部坐标边界为 `x∈[−2.75,4.75] m` 和 `|y|≤3.50 m`。[课程和终止实现](../src/tasks/velocity/config/dog27/gap_platform/mdp/gap.py)
 
 ## PPO 配置与复现命令
 
@@ -150,7 +150,7 @@ DOG27_GAP_RESTORE_CURRICULUM=1 python -m scripts.train Dog27-Gap-Teacher \
   --init-checkpoint artifacts/dog27_gap_teacher/60cm_recovery/model_3100.pt
 ```
 
-仓库中的 60 cm 和 80 cm 示例权重分别为 `artifacts/dog27_gap_teacher/60cm_recovery/model_3100.pt` 和 `artifacts/dog27_gap_teacher/80cm_seeded/model_4800.pt`。两者的 Actor 首层均接收 533 维，输出均为 16 维。[PPO 配置](../src/tasks/velocity/config/dog27/rl_cfg.py) · [训练入口](../scripts/train.py)
+仓库中的 60 cm 和 80 cm 示例权重分别为 `artifacts/dog27_gap_teacher/60cm_recovery/model_3100.pt` 和 `artifacts/dog27_gap_teacher/80cm_seeded/model_4800.pt`。两者的 Actor 首层均接收 533 维，输出均为 16 维。[PPO 配置](../src/tasks/velocity/config/dog27/locomotion/rl_cfg.py) · [训练入口](../scripts/train.py)
 
 ## 怎么看训练和测模型
 

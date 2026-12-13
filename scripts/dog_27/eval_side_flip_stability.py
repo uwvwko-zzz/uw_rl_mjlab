@@ -9,7 +9,7 @@ import torch
 from mjlab.rl import RslRlVecEnvWrapper
 
 from scripts.dog_27.search_side_flip import make_env
-from src.tasks.velocity.config.dog27.side_flip_env_cfg import (
+from src.tasks.velocity.config.dog27.side_flip.side_flip_env_cfg import (
     dog27_side_flip_runner_cfg,
     heading_angle,
 )

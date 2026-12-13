@@ -71,11 +71,11 @@ class RobotProfile:
 def robot_profile(name="tpout"):
   if name != "tpout":
     raise ValueError("This player is TPOUT-only")
-  from src.tasks.velocity.config.tpout.env_cfgs import tpout_rough_blind_env_cfg
+  from src.tasks.velocity.config.tpout.env_cfgs import tpout_descent_curriculum_env_cfg
   from src.assets.robots.tpout.tpout_constants import TPOUT_XML
   from mjlab.entity.entity import Entity
   from mjlab.utils.string import resolve_expr
-  cfg = tpout_rough_blind_env_cfg(play=True)
+  cfg = tpout_descent_curriculum_env_cfg(play=True)
   entity = Entity(cfg.scene.entities["robot"])
   model = entity.spec.compile()
   init_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_KEY, "init_state")
@@ -406,10 +406,8 @@ class Player:
 
 
 def default_policy(robot="tpout"):
-  experiment = f"{robot}_blind_velocity"
-  experiments = (experiment, f"{robot}_stairs_velocity", f"{robot}_balanced_velocity", f"{robot}_stairs_lateral_velocity", f"{robot}_multiterrain_velocity")
-  candidates = [p for name in experiments
-                for p in (ROOT / "logs/rsl_rl" / name).glob("*/policy.onnx")]
+  experiment = f"{robot}_descent_curriculum_velocity"
+  candidates = list((ROOT / "logs/rsl_rl" / experiment).glob("*/policy.onnx"))
   # Also support downloaded TPOUT policy snapshots.
   candidates += list((ROOT / "logs" / robot).glob("**/policy.onnx"))
   candidates += list((ROOT / "logs" / robot).glob("**/policy_*.onnx"))

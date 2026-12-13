@@ -18,7 +18,7 @@ from runtime_control.runtime import DEFAULT_SCHEMA
 
 from sim2sim.dog27 import player as shared
 from src.assets.robots.dog27.dog27_constants import RS02_SPEED, RS03_SPEED
-from src.tasks.velocity.config.dog27.recovery_env_cfg import (
+from src.tasks.velocity.config.dog27.recovery.recovery_env_cfg import (
     EFFORT_LIMITS, SETTLE_S, TARGET_SPEED, RecoveryTerrainCfg,
     dog27_recovery_env_cfg, dog27_recovery_runner_cfg,
 )

@@ -1,7 +1,7 @@
 import torch
 from rsl_rl.models.mlp_model import MLPModel
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg
-from src.tasks.velocity.config.dog27.backflip_arc_idle_env_cfg import ArcIdleActor
+from src.tasks.velocity.config.dog27.backflip.backflip_arc_idle_env_cfg import ArcIdleActor
 
 
 def test_arc_idle_frozen_weights_and_command_routing():

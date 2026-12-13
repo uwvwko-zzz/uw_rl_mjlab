@@ -13,11 +13,11 @@ from mjlab.rl import RslRlVecEnvWrapper
 from scripts.dog_27.prepare_backflip_reference import SOURCE_ORDER
 from scripts.dog_27.search_side_flip import make_env, prepare
 from src.assets.robots.dog27.pose import DEFAULT_ANGLES
-from src.tasks.velocity.config.dog27.backflip_mimic_env_cfg import (
+from scripts.dog_27.go2_reference_geometry import (
     DOG27_LEG_JOINT_NAMES,
     go2_joint_signs,
 )
-from src.tasks.velocity.config.dog27.side_flip_env_cfg import collision_clearance
+from src.tasks.velocity.config.dog27.side_flip.side_flip_env_cfg import collision_clearance
 
 
 def load_reference(path):

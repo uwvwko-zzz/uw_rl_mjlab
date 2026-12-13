@@ -51,7 +51,7 @@ RS03 产品展商资料另列 195 rpm；本配置采用官方手册 200 rpm，�
 
 ## 任务
 
-mjlab 1.6 注册 `Dog27-Flat-Blind` / `Dog27-Rough-Blind`。
+mjlab 1.6 注册 `Dog27-Rough-Blind`。
 Actor 单帧 55 维，5 帧逐项堆叠得到 275 维；Critic 平地 78 维，复杂地形 265 维。
 观测腿/轮顺序为 FR、FL、RR、RL；动作由 mjlab 1.6 按自然 URDF 顺序 FL、FR、RL、RR 解析。
 训练配置在 `src/tasks/velocity/config/dog27`。这是独立新模型，不能使用 YQZ checkpoint。

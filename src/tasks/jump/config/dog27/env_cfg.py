@@ -11,7 +11,7 @@ from mjlab.sensor import ContactMatch,ContactSensorCfg
 from mjlab.envs.mdp.actions import JointPositionActionCfg
 from mjlab.envs.mdp.actions.actions import JointPositionAction
 from dataclasses import dataclass
-from src.tasks.velocity.config.dog27.env_cfgs import dog27_flat_blind_env_cfg
+from src.tasks.velocity.config.dog27.locomotion.env_cfgs import dog27_flat_blind_env_cfg
 from src.assets.robots.dog27.jump import LEG_SCALE,WHEEL_SCALE,SOFT_LIMIT
 from ...mdp.commands import JumpCommandCfg,velocity_command,height_command,distance_command
 from ...mdp.rewards import reward,unsafe,privileged_jump,takeoff_delay,flight_leg_height_spread

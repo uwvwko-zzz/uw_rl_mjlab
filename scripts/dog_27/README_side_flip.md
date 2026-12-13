@@ -12,7 +12,7 @@ python -m scripts.train Dog27-SideFlip --env.scene.num-envs 1024 --agent.max-ite
 
 ```bash
 python -m scripts.train Dog27-SideFlip --env.scene.num-envs 64 --agent.max-iterations 12 \
-  --agent.experiment-name dog27_side_flip_v11_smoke --agent.run-name from_scratch
+  --agent.experiment-name dog27_side_flip_smoke --agent.run-name from_scratch
 ```
 
 正式训练命令从随机初始化开始，检查点和 TensorBoard 日志位于 `logs/rsl_rl/dog27_side_flip_33nm/` 下。用本次训练的检查点打开浏览器回放，先观察零指令站姿，再按 **H** 或点击「侧空翻一次」。GUI 会继续播放失败后的动作，需要回到初始站姿时使用手动重置。
@@ -53,16 +53,9 @@ python -m scripts.dog_27.search_side_flip \
 - OPT-Mimic 公开了 Solo 8 的轨迹优化代码、强化学习训练代码和动作 CSV，论文里的腾翻演示是 180° 后空翻。这里借鉴了按动作阶段训练的思路，辅助重置使用 Dog27 的站立高度和解析弹道。 [论文](https://arxiv.org/abs/2210.01247) · [训练代码和轨迹](https://github.com/yunifuchioka/opt-mimic-raisim)
 - Mini-Cheetah 跳跃规划论文验证了侧向翻转，可作为以后生成 Dog27 动力学参考轨迹的方法来源。本任务目前使用程序生成的初始状态，没有可直接导入的公开 Dog27 侧空翻轨迹。 [四足跳跃规划论文](https://arxiv.org/abs/2207.12002)
 
-## 提高扭矩和限速的仿真任务
+## 电机对照
 
-侧空翻的髋和小腿仿真扭矩上限为 33 N·m。大腿在标称任务为 60 N·m，在 `Dog27-SideFlip-Boosted` 为 78 N·m。电机空载转速和轮子参数沿用标称模型。标称和 Boosted 侧空翻的腿部目标都不经过变化率限制，仍受关节软限位约束。这组参数用于仿真对照。
-
-```bash
-python -m scripts.train Dog27-SideFlip-Boosted --env.scene.num-envs 4096 --agent.max-iterations 1000
-python sim2sim/dog27/side_flip_gui.py --boosted --checkpoint /path/to/model.pt
-```
-
-训练日志写入 `logs/rsl_rl/dog27_side_flip_v11_boosted/`。轨迹搜索也可加 `--boosted`，新保存的轨迹会记录对应的物理配置，重放时自动读取。
+训练中髋、小腿上限为 33 N·m，大腿为 60 N·m。仅离线搜索脚本支持用 `--boosted` 将大腿上限提高到 78 N·m。
 
 ## 标称电机下单独优化蹬地
 
@@ -105,10 +98,6 @@ V8 在 180–300° 的腾空段奖励非轮碰撞几何体的离地净空与正�
 
 V9 将约 65% 的辅助重置分配给 250–310° 的下降阶段。地面回放无辅助，正式成功率仍按站立起步单独统计。
 
-## V10 联合起跳课程
-
-从随机初始化训练。地面起步最初以质心向上运动和离地为主；第 6,000 到 24,000 个策略步逐步提高正向滚转要求。联合评分对上升速度和滚转速度两项使用调和平均，单项很大、另一项很小只获得少量联合奖励。最终参考值是质心向上 2.0 m/s 和前向轴正向滚转 16 rad/s。`standing_launch_target` 记录两项同时达到参考值的站立起跳，它是诊断指标，独立于完整侧空翻的成功条件。
-
 ## Go2 公开侧空翻参考
 
 下载 [Go2 右侧空翻 50 Hz 参考](https://github.com/yusongmin1/go2_flip_TO/blob/main/datasets/go2/mocap_motions_go2/quad_sideflip_right_50hz.txt) 后运行：
@@ -120,10 +109,6 @@ python -m scripts.dog_27.eval_go2_side_flip_reference /path/to/quad_sideflip_rig
 
 脚本按运行时动作关节名称重排，保留 Go2 相对首帧的关节变化，并把首帧对齐 Dog27 默认姿态。动力学回放只发送腿部动作，从实际站姿出发。另用运动学摆姿估算 180° 和 270° 时的非轮部件净空，运动学结果不计作动态成功。
 
-## V11 空中滚转与落地时序
-
-220–300° 的无接触阶段，在保持正向滚转的同时奖励较低的整机前向轴转动惯量。接地准备奖励从 325° 后渐入，完整侧空翻成功判定照旧。对照实验从 V8 `model_499.pt` 初始化，用单进程 4096 个环境微调，按 270–290° 转速、首次触地转角及轮子先着地率验收。
-
 ## 待机和朝向回放评估
 
 默认训练使用已验证的 33 N·m 框架及 7 秒回合。使用以下脚本比较检查点的长时间待机、落点和朝向误差。
@@ -133,38 +118,4 @@ python -m scripts.dog_27.eval_side_flip_stability /path/to/baseline.pt /path/to/
   --num-envs 16 --idle-seconds 25
 ```
 
-### 从成功检查点微调零指令待机
-
-`Dog27-SideFlip-Idle` 从标称 33 N·m 框架派生。约 6% 的地面重置为纯待机回合，可持续 20 秒；只在待机阶段惩罚单个关节最大的单步动作变化。翻转奖励、原有动作范围、电机限值和观测维度沿用基线。
-
-```bash
-python -m scripts.train Dog27-SideFlip-Idle --env.scene.num-envs 4096 \
-  --agent.max-iterations 300 \
-  --init-checkpoint logs/rsl_rl/dog27_side_flip_33nm/2026-12-07_16-20-20/model_2300.pt
-```
-
-日志位于 `logs/rsl_rl/dog27_side_flip_33nm_idle/`。用 `eval_side_flip_stability` 对照 25 秒待机峰值速度、最大动作跳变与地面翻转站稳次数。
-
-### 在待机微调结果上保向与缩小落点偏移
-
-`Dog27-SideFlip-Heading` 沿用待机微调框架，在收到侧空翻指令时记录初始机身朝向与平面位置。推蹬、腾空和恢复阶段按相对起始朝向的误差扣分，合格的首次接地按离起点的距离扣分。空中辅助起步不参与这两项，完整翻转判定照旧。
-
-```bash
-python -m scripts.train Dog27-SideFlip-Heading --env.scene.num-envs 4096 \
-  --agent.max-iterations 300 \
-  --init-checkpoint logs/rsl_rl/dog27_side_flip_33nm_idle/2026-12-07_20-01-25/model_299.pt
-```
-
-日志位于 `logs/rsl_rl/dog27_side_flip_33nm_heading/`。用相同的 25 秒待机回放条件，对比站稳时的朝向和位置误差，并检查完整翻转与待机表现是否退化。
-
-### 保向微调时保持零指令待机
-
-`Dog27-SideFlip-Balanced` 从保向版初始化，在待机阶段用冻结的待机版 `model_299.pt` 提供参考动作。PPO 对偏离同一观测下参考动作的输出扣分，保向和落点奖励沿用保向版。继续训练和回放的策略仍是同一个 Actor；参考模型仅在训练中计算待机奖励。
-
-```bash
-python -m scripts.train Dog27-SideFlip-Balanced --env.scene.num-envs 4096 \
-  --agent.max-iterations 200 \
-  --init-checkpoint logs/rsl_rl/dog27_side_flip_33nm_heading/2026-12-07_20-18-14/model_999.pt
-```
-
-日志位于 `logs/rsl_rl/dog27_side_flip_33nm_balanced/`。回放验收同时比较 25 秒待机的动作跳变、站稳后的偏航和完整翻转率。
+续训阶段与检查点见[空翻训练基线](../../docs/dog27_flip_baselines.md)。

@@ -2,13 +2,13 @@ from types import SimpleNamespace as S
 import torch
 import numpy as np
 import mujoco
-from src.tasks.velocity.config.dog27.high_wall_env_cfg import dog27_high_wall_env_cfg,dog27_high_wall_ppo_runner_cfg
-from src.tasks.velocity.config.dog27.mdp.high_wall import classify
-from src.tasks.velocity.config.dog27.mdp.stair_lane import wall_height,HighWallCfg
+from src.tasks.velocity.config.dog27.high_wall.high_wall_env_cfg import dog27_high_wall_env_cfg,dog27_high_wall_ppo_runner_cfg
+from src.tasks.velocity.config.dog27.high_wall.mdp.high_wall import classify
+from src.tasks.velocity.config.dog27.locomotion.mdp.stair_lane import wall_height,HighWallCfg
 
 
 def test_separate_task_keeps_blind_control_and_own_terrain():
-    from src.tasks.velocity.config.dog27.env_cfgs import dog27_rough_blind_env_cfg
+    from src.tasks.velocity.config.dog27.locomotion.env_cfgs import dog27_rough_blind_env_cfg
     cfg=dog27_high_wall_env_cfg();base=dog27_rough_blind_env_cfg()
     assert set(cfg.scene.terrain.terrain_generator.sub_terrains)=={'flat','high_wall'}
     assert cfg.scene.terrain.terrain_generator.sub_terrains['high_wall'].proportion==.8

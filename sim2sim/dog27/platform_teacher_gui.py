@@ -3,10 +3,10 @@ import argparse
 from pathlib import Path
 
 from gap_teacher_gui import ROOT, run_keyboard_gui
-from src.tasks.velocity.config.dog27.platform_env_cfg import (
+from src.tasks.velocity.config.dog27.gap_platform.platform_env_cfg import (
     dog27_platform_teacher_env_cfg, dog27_platform_teacher_runner_cfg,
 )
-from src.tasks.velocity.config.dog27.mdp.platform import MAX_HEIGHT, MIN_HEIGHT, TEACHER_LEVELS, TEACHER_MAX_HEIGHT
+from src.tasks.velocity.config.dog27.gap_platform.mdp.platform import MAX_HEIGHT, MIN_HEIGHT, TEACHER_LEVELS, TEACHER_MAX_HEIGHT
 
 HEIGHT_STEP_CM = 5
 HEIGHT_LEVELS = {
