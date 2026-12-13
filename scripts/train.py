@@ -402,4 +402,6 @@ def main():
 
 
 if __name__ == "__main__":
+  # Direct script execution puts scripts/ on sys.path. src/ lives one level up.
+  sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
   main()

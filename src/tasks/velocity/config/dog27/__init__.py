@@ -272,7 +272,10 @@ register_mjlab_task(
   runner_cls=VelocityOnPolicyRunner,
 )
 
-from .backflip_ppo_env_cfg import dog27_backflip_ppo_env_cfg, dog27_backflip_ppo_runner_cfg
+from .backflip_ppo_env_cfg import (
+  dog27_backflip_ppo_env_cfg, dog27_backflip_ppo_runner_cfg,
+  dog27_backflip_tuck_env_cfg, dog27_backflip_tuck_runner_cfg,
+)
 from .side_flip_balanced_runner import SideFlipBalancedRunner
 from .side_flip_env_cfg import (
   dog27_side_flip_aligned_env_cfg,
@@ -293,6 +296,14 @@ from .side_flip_env_cfg import (
   dog27_side_flip_runner_cfg,
   dog27_side_flip_stable_env_cfg,
   dog27_side_flip_stable_runner_cfg,
+)
+
+register_mjlab_task(
+  task_id="Dog27-Backflip-Tuck",
+  env_cfg=dog27_backflip_tuck_env_cfg(),
+  play_env_cfg=dog27_backflip_tuck_env_cfg(play=True),
+  rl_cfg=dog27_backflip_tuck_runner_cfg(),
+  runner_cls=VelocityOnPolicyRunner,
 )
 
 register_mjlab_task(
@@ -381,4 +392,68 @@ register_mjlab_task(
   play_env_cfg=dog27_side_flip_stable_env_cfg(play=True),
   rl_cfg=dog27_side_flip_stable_runner_cfg(),
   runner_cls=VelocityOnPolicyRunner,
+)
+
+from .backflip_contact_env_cfg import (
+  dog27_backflip_contact_env_cfg, dog27_backflip_contact_runner_cfg,
+)
+
+register_mjlab_task(
+  task_id="Dog27-Backflip-Contact",
+  env_cfg=dog27_backflip_contact_env_cfg(),
+  play_env_cfg=dog27_backflip_contact_env_cfg(play=True),
+  rl_cfg=dog27_backflip_contact_runner_cfg(),
+  runner_cls=VelocityOnPolicyRunner,
+)
+
+from .backflip_clearance_env_cfg import (
+  ClearanceRunner, dog27_backflip_clearance_env_cfg, dog27_backflip_clearance_runner_cfg,
+)
+
+register_mjlab_task(
+  task_id="Dog27-Backflip-Clearance",
+  env_cfg=dog27_backflip_clearance_env_cfg(),
+  play_env_cfg=dog27_backflip_clearance_env_cfg(play=True),
+  rl_cfg=dog27_backflip_clearance_runner_cfg(),
+  runner_cls=ClearanceRunner,
+)
+
+from .backflip_fold_env_cfg import dog27_backflip_fold_env_cfg, dog27_backflip_fold_runner_cfg
+
+register_mjlab_task(
+  task_id="Dog27-Backflip-Fold",
+  env_cfg=dog27_backflip_fold_env_cfg(),
+  play_env_cfg=dog27_backflip_fold_env_cfg(play=True),
+  rl_cfg=dog27_backflip_fold_runner_cfg(),
+  runner_cls=VelocityOnPolicyRunner,
+)
+
+from .backflip_clean_env_cfg import CleanRunner, dog27_backflip_clean_env_cfg, dog27_backflip_clean_runner_cfg
+
+register_mjlab_task(
+  task_id="Dog27-Backflip-Clean",
+  env_cfg=dog27_backflip_clean_env_cfg(),
+  play_env_cfg=dog27_backflip_clean_env_cfg(play=True),
+  rl_cfg=dog27_backflip_clean_runner_cfg(),
+  runner_cls=CleanRunner,
+)
+
+from .backflip_arc_env_cfg import dog27_backflip_arc_env_cfg, dog27_backflip_arc_runner_cfg
+
+register_mjlab_task(
+  task_id="Dog27-Backflip-Arc",
+  env_cfg=dog27_backflip_arc_env_cfg(),
+  play_env_cfg=dog27_backflip_arc_env_cfg(play=True),
+  rl_cfg=dog27_backflip_arc_runner_cfg(),
+  runner_cls=CleanRunner,
+)
+
+from .backflip_arc_idle_env_cfg import ArcIdleRunner, dog27_backflip_arc_idle_env_cfg, dog27_backflip_arc_idle_runner_cfg
+
+register_mjlab_task(
+  task_id="Dog27-Backflip-Arc-Idle",
+  env_cfg=dog27_backflip_arc_idle_env_cfg(),
+  play_env_cfg=dog27_backflip_arc_idle_env_cfg(play=True),
+  rl_cfg=dog27_backflip_arc_idle_runner_cfg(),
+  runner_cls=ArcIdleRunner,
 )
