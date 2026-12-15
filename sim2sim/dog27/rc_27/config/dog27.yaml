@@ -28,23 +28,23 @@ sliders:
 models:
   "1":
     name: 地形移动
-    policy: /home/uwvwko/桌面/uw_rl_mjlab/logs/dog_27/terrain/3800-policy.onnx
+    policy: ../../../../logs/dog_27/terrain/3800-policy.onnx
   "2":
     name: 站立与低趴
-    policy: /home/uwvwko/桌面/uw_rl_mjlab/logs/dog_27/posture/posture_2100_policy.onnx
+    policy: ../../../../logs/dog_27/posture/posture_2100_policy.onnx
   # 数字键1～9按此映射动态生成，增加模型后点击“刷新模型列表”。
   "3": 
     name: 跳跃
-    policy: /home/uwvwko/桌面/uw_rl_mjlab/logs/dog_27/jump/policy_7100.onnx
+    policy: ../../../../logs/dog_27/jump/policy_7100.onnx
   "4":
     name: 木桥
-    policy: /home/uwvwko/桌面/uw_rl_mjlab/logs/dog_27/bridge/2200_policy.onnx
+    policy: ../../../../logs/dog_27/bridge/2200_policy.onnx
   "5":
     name: 高墙
-    policy: /home/uwvwko/桌面/uw_rl_mjlab/logs/dog_27/wall/1700.onnx
+    policy: ../../../../logs/dog_27/wall/1700.onnx
   "6":
     name: 梅花桩
-    policy: /home/uwvwko/桌面/uw_rl_mjlab/logs/dog_27/vision/stones_2000.onnx
+    policy: ../../../../logs/dog_27/vision/stones_2000.onnx
   "7":
     name: 高墙沟壑
-    policy: /home/uwvwko/桌面/uw_rl_mjlab/logs/dog_27/gap_platform/model_1400.onnx
+    policy: ../../../../logs/dog_27/gap_platform/model_1400.onnx

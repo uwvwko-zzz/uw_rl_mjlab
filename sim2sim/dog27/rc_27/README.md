@@ -3,7 +3,7 @@
 从项目根目录启动（默认自动打开浏览器）：
 
 ```bash
-/home/uwvwko/桌面/mjlab/.venv/bin/python sim2sim/dog27/rc_27/sim2sim.py
+python sim2sim/dog27/rc_27/sim2sim.py
 ```
 
 地址：`http://127.0.0.1:8770`。仅加载已有的 27RC 障碍赛场地，包含 290 mm 限高杆。
@@ -35,9 +35,9 @@ python sim2sim/dog27/rc_27/sim2sim.py --spawn 0 0 0.5 0
 python sim2sim/dog27/rc_27/sim2sim.py --headless --duration 5
 ```
 
-新增模型时，将导出的 ONNX 放入 `model/` 或通过 `--model-dir` 指定，再点击刷新；若要绑定数字快捷键，在 `config/dog27.yaml` 的 `models` 中填写对应编号、名称和路径。刷新同时重读 YAML，快捷键立即更新。若放入 PT，请先用 `scripts/dog_27/export_posture_onnx.py` 导出 ONNX。
+新增模型时，将导出的 ONNX 放入 `model/` 或通过 `--model-dir` 指定，再点击刷新；若要绑定数字快捷键，在 `config/dog27.yaml` 的 `models` 中填写对应编号、名称和路径。刷新同时重读 YAML，快捷键立即更新。若放入 PT，请先用 `scripts/dog_27/export/export_posture_onnx.py` 导出 ONNX。
 扫描会检查观测项、历史长度、关节名、默认站姿、动作缩放和输入输出形状，过滤不兼容模型。验证只能确认接口兼容，过障能力仍取决于模型训练效果。
 
-复用 `sim2sim/dog27/player.py` 的 URDF、赛道构建、物理步进、直流电机控制与运行时 GUI，以及 `posture_sim2sim.py` 的姿态策略适配。地图和物理模型只构建一次，切换 ONNX 无需重启程序。
+复用 `sim2sim/dog27/common/player.py` 的 URDF、赛道构建、物理步进、直流电机控制与运行时 GUI，以及 `posture_sim2sim.py` 的姿态策略适配。地图和物理模型只构建一次，切换 ONNX 无需重启程序。
 
 跳跃高度指令上限1m（机身相对地面的最高高度），距离上限1.2m，GUI滑条及请求校验同步支持；旧模型可测试新指令，但不代表已训练到该范围。

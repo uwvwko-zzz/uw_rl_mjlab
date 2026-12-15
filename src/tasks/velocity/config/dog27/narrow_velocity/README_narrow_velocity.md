@@ -71,7 +71,7 @@ Huber(u)=0.5u²（abs(u)<=1），否则abs(u)-0.5。所有权重统一乘控制�
 ```bash
 python -m scripts.train Dog27-Narrow-Velocity --env.scene.num-envs 8192
 python -m scripts.play Dog27-Narrow-Velocity --checkpoint-file <model.pt> --num-envs 2 --viewer native
-python sim2sim/dog27/sim2sim.py --onnx <policy.onnx> --vx 0
+python sim2sim/dog27/locomotion/sim2sim.py --onnx <policy.onnx> --vx 0
 ```
 
 Actor接口及控制合同与前版265维播放器相同，无需部署地形高度扫描。

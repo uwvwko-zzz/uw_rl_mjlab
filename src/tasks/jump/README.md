@@ -12,15 +12,15 @@
 
 - 高度评分维持5cm尺度，保留首次落地最高高度Huber成本与首次离地向上速度奖励，按整次实测回报平衡权重。
 
-[完整奖励、成功阈值及训练说明](../../../docs/dog27_standing_jump_distance.md)
+[完整奖励、成功阈值及训练说明](../../../dog27.md#jump)
 
 ```bash
 python -m scripts.train Dog27-RunJump \
   --env.scene.num-envs 8192 --agent.max-iterations 40000 \
   --agent.run-name standing_jump_distance_v3
-python scripts/dog_27/export_jump_onnx.py /path/to/model_1000.pt
-python sim2sim/dog27/jump_sim2sim.py --onnx /path/to/policy_1000.onnx --height .7 --distance .36
-python scripts/dog_27/eval_jump.py /path/to/model_1000.pt --distance 0 .15 .36 --velocity 0
+python scripts/dog_27/export/export_jump_onnx.py /path/to/model_1000.pt
+python sim2sim/dog27/jump/jump_sim2sim.py --onnx /path/to/policy_1000.onnx --height .7 --distance .36
+python scripts/dog_27/evaluation/eval_jump.py /path/to/model_1000.pt --distance 0 .15 .36 --velocity 0
 ```
 
 新协议`dog27_standing_jump_distance_v3`，需重新训练。旧的v1/v2和普通275维权重拒载。日志目录`logs/rsl_rl/dog27_standing_jump_distance/`，每100轮保存PT/ONNX。短程功能测试模型不能用于判断训练是否收敛。

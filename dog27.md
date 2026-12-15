@@ -1,5 +1,7 @@
 # Dog27 任务设计总览
 
+[**在线演示**](https://uwvwko-zzz.github.io/learn/playground/) · [本地仿真与模型](sim2sim/dog27/README.md) · [导出与评估工具](scripts/dog_27/README.md)
+
 ## 任务解析导航
 
 - [共同观测与硬件](#overview)
@@ -18,12 +20,14 @@
 - [双轮站立与二次训练](#biped)
 - [三轮支撑打招呼](#greeting)
 - [单指令侧滚](#side-roll)
+- [侧空翻](#side-flip)
+- [后空翻](#backflip)
 - [域随机化](#randomization)
 - [训练与断点](#training)
 - [历史与辅助任务](#legacy)
 - [源码索引](#source)
 
-本文按本地任务配置整理，更新于 2026-11-29。历史模型和服务器训练可能使用不同配置。
+本文按本地任务配置整理，2026-12-15 补充 AME 随机桩高与两类空翻。历史模型和服务器训练可能使用不同配置。
 
 <a id="overview"></a>
 
@@ -34,7 +38,7 @@
 - 物理步长 `0.005s`（200Hz），控制降采样4，策略步长 `0.02s`（50Hz）。
 - `vx/vy` 是机身坐标系平面速度，单位m/s；`yaw` 指令实际为偏航角速度，单位rad/s，不是目标世界朝向。
 - 基础本体观测不直接给Actor机身线速度、轮地接触、世界位置或高度扫描。这些通常只供Critic或奖励/课程使用。
-- 输出16维：12条腿关节位置残差＋4个轮关节速度动作。上次动作观测是原始策略输出，不是PD扭矩，也不是缩放后的目标值。
+- 常规移动输出16维，空翻任务见[独立动作约定](#side-flip)。常规输出包括12条腿关节位置残差＋4个轮关节速度动作。上次动作观测是原始策略输出，不是PD扭矩，也不是缩放后的目标值。
 - **观测关节顺序**：FR、FL、RR、RL，每腿hip/thigh/calf；轮速观测同为FR、FL、RR、RL。
 - **当前mjlab动作顺序**：由执行器匹配后按URDF自然关节顺序解析；腿为FL、FR、RL、RR，每腿hip/thigh/calf，随后轮为FL、FR、RL、RR。
   `preserve_order=True` 不能替代检查实际 `target_names`；部署必须按导出合同映射。上次动作也保持这个动作输出顺序。
@@ -196,7 +200,7 @@ Huber(x)=0.5x²（abs(x)≤1），否则abs(x)−0.5。不同任务中“平方�
 超时20s；翻倒阈值70°；机身触地接触力超过10N为失败。高墙绕行不奖励、不晋级。
 `Terrain/<类型>/` 记录平均/最高等级、各级占比、实际升降比例；`Course/<类型>/` 记录成功/失败/未考核与原因。
 还记录上/下阶数、最长连续停滞、平滑vx/vy/yaw误差。原因标签可能重叠，不能相加当失败率。
-部署：[sim2sim.py](sim2sim/dog27/sim2sim.py)、RC27模型槽；普通GUI端口默认8768，已支持占用时选择其他空闲端口。
+部署：[sim2sim.py](sim2sim/dog27/locomotion/sim2sim.py)、RC27模型槽；普通GUI端口默认8768，已支持占用时选择其他空闲端口。
 
 <a id="posture"></a>
 
@@ -262,8 +266,8 @@ RR [-0.43, -1.45,  2.45]    RL [ 0.43,  1.45, -2.45]
 
 没有地形/奖励课程，30s回合内学习双向姿态切换；重置从正常站立开始，不直接传送成低趴。
 沿用基本域随机化，但关闭间隔推扰；质心范围减为X/Y±1.5cm、Z±1cm。软限位因子0.98以容纳2.45rad低趴参考。
-部署：[posture_sim2sim.py](sim2sim/dog27/posture_sim2sim.py)，RC27用P切换姿态；独立脚本按其提示使用1/2。
-PT转ONNX：[export_posture_onnx.py](scripts/dog_27/export_posture_onnx.py)。
+部署：[posture_sim2sim.py](sim2sim/dog27/posture/posture_sim2sim.py)，RC27用P切换姿态；独立脚本按其提示使用1/2。
+PT转ONNX：[export_posture_onnx.py](scripts/dog_27/export/export_posture_onnx.py)。
 
 <a id="jump"></a>
 
@@ -383,7 +387,7 @@ Critic=85维；额外jump_state7=[相对地面机身高度1、阶段one-hot4、�
 相对地面机身高度<0.30m或重力XY范数>0.70为unsafe；机身/髋/大腿致命接触阈值1N，回合超时20s。
 腿初始角±0.05rad；初始根速度各轴±0.5；质心X/Y±1.5cm、Z±1cm；增加关节摩擦0～0.04。
 保留摩擦、质量惯量、电机强度/Kp/Kd、编码器与0～20ms延迟等随机化；8～12s只在地面施加XY±0.5m/s推扰。
-部署：[jump_sim2sim.py](sim2sim/dog27/jump_sim2sim.py)，PT导出：[export_jump_onnx.py](scripts/dog_27/export_jump_onnx.py)。
+部署：[jump_sim2sim.py](sim2sim/dog27/jump/jump_sim2sim.py)，PT导出：[export_jump_onnx.py](scripts/dog_27/export/export_jump_onnx.py)。
 JumpRunner校验独立policy_contract，并保存/恢复全局跳跃课程等级和统计；匹配275维仍不足以加载旧普通模型。
 
 <a id="narrow"></a>
@@ -452,7 +456,7 @@ Actor=B×5=265维，腿角减**内收参考角**；Critic=264维，增加真实�
 
 宽度≥40cm、翻倒、机身碰撞为失败；地块相对XY超±5.5m为超时重置，不扣失败项。
 保留摩擦、质量/惯量、质心、电机参数/延迟、编码器、观测噪声；关闭推扰。
-使用普通[sim2sim.py](sim2sim/dog27/sim2sim.py)或RC27加载265维模型，通过元数据识别内收参考和每关节尺度。
+使用普通[sim2sim.py](sim2sim/dog27/locomotion/sim2sim.py)或RC27加载265维模型，通过元数据识别内收参考和每关节尺度。
 
 <a id="wall"></a>
 
@@ -576,17 +580,34 @@ Student 及正式评估使用标准起点、六桩原始尺寸和固定桩位，
 | [现有 RC27 Teacher / Student](#stones) | 独立的 RC27 固定赛道，正式评估使用原尺寸六桩。 |
 | `Dog27-AME-Stones-Random` | 一整片随机桩阵。训练有八级，每级四种布局。重置时切换同级布局，播放从八种独立的最高难度布局中切换。 |
 
-每块地形 8×8 m，中央 6×7.5 m 区域布置 180 个方形或矩形桩，入口、出口各有一条 1 m 深的平台。桩长、桩宽和桩心偏移独立采样，前后和左右的间隙均有变化。入门桩长宽 42–48 cm，高 5 cm，第六级长宽 25–39 cm，第七级 22–34 cm，第八级 20–30 cm，后三档桩高均为 15 cm。训练起点沿入口宽度随机分布。连续两次完赛升一级，连续三次失败降一级。
+每块地形 8×8 m，中央 6×7.5 m 区域布置 180 个方形或矩形桩，入口、出口各有一条 1 m 深的平台。桩长、桩宽和桩心偏移独立采样，前后和左右的间隙均有变化。入门桩长宽 42–48 cm，高 5 cm，第六级长宽 25–39 cm，第七级 22–34 cm，第八级 20–30 cm，后三档平台基准高度均为 15 cm。训练起点沿入口宽度随机分布。连续两次完赛升一级，连续三次失败降一级。
+
+### 随机桩高课程
+
+入口和出口平台保持基准高度，每个桩在基准高度上独立均匀采样偏移。等级从 0 开始，与 GUI 的 `--level` 一致。
+
+| 等级 | 平台高度（cm） | 单桩随机偏移（cm） | 桩面高度范围（cm） |
+| --- | ---: | ---: | ---: |
+| 0、1、2 | 分别为 5、7、9 | 0 | 各级内等高 |
+| 3 | 11 | ±1 | 10～12 |
+| 4 | 13 | ±2 | 11～15 |
+| 5 | 15 | ±3 | 12～18 |
+| 6 | 15 | ±4 | 11～19 |
+| 7 | 15 | ±5 | 10～20 |
+
+最高级相邻两桩的理论高度差可达 10 cm。随机偏移描述地形生成范围，模型通过率需在多种布局上单独评估。
+
+### 观测、奖励与演示
 
 策略保留现有五帧本体历史和 16 维腿位置／轮速动作。仿真射线提供 yaw 对齐的 21×33 高程图，间距 5 cm。模型在内部补上 `x/y` 坐标，CNN 得到 187 个局部特征，16 头交叉注意力用机器人状态查询并汇总成 64 维。Actor 和 Critic 分别用同结构编码器。机器人在桩阵中任选路线，奖励沿场地前进的新进度。四轮同时接触对岸出口台、机身直立时算完赛，踩桩间低地或离开场地边界会结束回合。
 
 ```bash
 PYTHONPATH=. python scripts/train.py Dog27-AME-Stones-Random
 PYTHONPATH=. python scripts/play.py Dog27-AME-Stones-Random --checkpoint-file /path/to/model.pt
-python sim2sim/dog27/stones_ame_gui.py --checkpoint /path/to/model.pt --level 7
+python sim2sim/dog27/ame/stones_ame_gui.py --checkpoint logs/dog_27/ame/model_5000.pt --level 7
 ```
 
-[`stones_ame_gui.py`](sim2sim/dog27/stones_ame_gui.py) 是浏览器 PT 演示：W/S 前后、A/D 横移、Q/E 转向，松手归零；面板滑块在八级之间切换，走完或失败后自动重置并打印原因。地形每级保留两种布局，重置时轮换，`--layouts 1` 可减为一种，两者峰值内存都约 2.2 GB。播放配置的每级八种布局（8 行 × 8 列）在 14 GB 内存的本机上会触发 OOM，每级四种布局的峰值也超过 3.5 GB。
+[`stones_ame_gui.py`](sim2sim/dog27/ame/stones_ame_gui.py) 是浏览器 PT 演示：W/S 前后、A/D 横移、Q/E 转向，松手归零；面板滑块在八级之间切换，走完或失败后自动重置并打印原因。地形每级保留两种布局，重置时轮换，`--layouts 1` 可减为一种，两者峰值内存都约 2.2 GB。播放配置的每级八种布局（8 行 × 8 列）在 14 GB 内存的本机上会触发 OOM，每级四种布局的峰值也超过 3.5 GB。
 
 AME 训练目录为 `logs/rsl_rl/dog27_ame_stones_random/`。导出的 ONNX 输入为 `obs[1,265]` 和 `height_map[1,1,21,33]`，输出为 `actions[1,16]`。训练和播放使用仿真高程图。
 
@@ -628,11 +649,13 @@ Actor 用 265 维本体历史加 268 维特权观测；特权包括基础高度�
 
 本地训练示例为 `PYTHONPATH=. python scripts/train.py Dog27-Gap-Teacher --env.scene.num-envs 4096`。
 评估：`PYTHONPATH=. python scripts/play.py Dog27-Gap-Teacher --checkpoint-file /path/to/model.pt --num-envs 1 --viewer viser`。
-Teacher 的 play 配置固定 80 cm。键盘 GUI 默认用旧权重测 60 cm，可通过 `--width-cm 80` 测 80 cm，并用 `--checkpoint` 指定对应权重。[任务配置](src/tasks/velocity/config/dog27/gap_platform/gap_env_cfg.py) · [PT 演示 GUI](sim2sim/dog27/gap_teacher_gui.py)
+Teacher 的 play 配置固定 80 cm。键盘 GUI 默认用旧权重测 60 cm，可通过 `--width-cm 80` 测 80 cm，并用 `--checkpoint` 指定对应权重。[任务配置](src/tasks/velocity/config/dog27/gap_platform/gap_env_cfg.py) · [PT 演示 GUI](sim2sim/dog27/gap_platform/gap_teacher_gui.py)
 
 <a id="platform-teacher"></a>
 
 ## 独立高台：Dog27-Platform-Teacher
+
+[高台 Teacher 配置](src/tasks/velocity/config/dog27/gap_platform/platform_env_cfg.py) · [联合视觉 Student 与深度蒸馏](#gap-platform-student)
 
 ### 观测构造
 
@@ -656,7 +679,7 @@ Teacher 的 play 配置固定 80 cm。键盘 GUI 默认用旧权重测 60 cm，�
 
 ### 训练与演示
 
-键盘 GUI 用 `--descent --height-cm 100` 测台上起步，用 `--height-cm 100` 测上台；用 `--checkpoint` 指定要评估的权重。[任务配置](src/tasks/velocity/config/dog27/gap_platform/platform_env_cfg.py) · [PT 演示 GUI](sim2sim/dog27/platform_teacher_gui.py)
+键盘 GUI 用 `--descent --height-cm 100` 测台上起步，用 `--height-cm 100` 测上台；用 `--checkpoint` 指定要评估的权重。[任务配置](src/tasks/velocity/config/dog27/gap_platform/platform_env_cfg.py) · [PT 演示 GUI](sim2sim/dog27/gap_platform/platform_teacher_gui.py)
 
 训练：`PYTHONPATH=. python scripts/train.py Dog27-Platform-Teacher --env.scene.num-envs 4096`。从已验证的 80 cm Teacher 权重续训时可设置 `DOG27_PLATFORM_WARM_CURRICULUM=1`，上台从 60/70/80 cm 混合起步，下台仍从 10 cm 起步；从零训练不要设置此变量。
 
@@ -694,7 +717,7 @@ Teacher 的 play 配置固定 80 cm。键盘 GUI 默认用旧权重测 60 cm，�
 
 ### 训练与演示
 
-以下命令显式指定当前配置默认使用的两份 Teacher。[训练配置](src/tasks/velocity/config/dog27/gap_platform/obstacle_student_env_cfg.py) · [蒸馏代码](src/tasks/velocity/config/dog27/gap_platform/obstacle_student_runner.py) · [ONNX 演示 GUI](sim2sim/dog27/gap_platform_sim2sim.py)
+以下命令显式指定当前配置默认使用的两份 Teacher。[训练配置](src/tasks/velocity/config/dog27/gap_platform/obstacle_student_env_cfg.py) · [蒸馏代码](src/tasks/velocity/config/dog27/gap_platform/obstacle_student_runner.py) · [ONNX 演示 GUI](sim2sim/dog27/gap_platform/gap_platform_sim2sim.py)
 
 ```bash
 DOG27_GAP_TEACHER=artifacts/dog27_gap_teacher/80cm_seeded/model_4800.pt \
@@ -732,10 +755,10 @@ PYTHONPATH=. python scripts/train.py Dog27-Gap-Platform-Student --env.scene.num-
 
 - 高度 **10–100 cm**，每级 **5 cm**。专项回合连续两次成功升一级、三次有效失败降一级。失败要求确有尝试，未接近或未尝试的回合不计入成功率分母。查看 `ascent_mean_height_m`、`ascent_level_100cm_fraction`、`ascent_evaluated_episodes` 和 `ascent_success_rate`。
 - 当前课程只考核上台。要验证某一高度的能力，锁定台高并从台下固定起点重复测试。
-- [配置](src/tasks/velocity/config/dog27/platform_blind/env_cfg.py) · [PPO](src/tasks/velocity/config/dog27/platform_blind/rl_cfg.py) · [直线上台奖励](src/tasks/velocity/config/dog27/platform_blind/mdp/rewards.py) · [共享课程](src/tasks/velocity/config/dog27/gap_platform/mdp/platform_training.py) · [PT 演示 GUI](sim2sim/dog27/platform_blind_gui.py)
+- [配置](src/tasks/velocity/config/dog27/platform_blind/env_cfg.py) · [PPO](src/tasks/velocity/config/dog27/platform_blind/rl_cfg.py) · [直线上台奖励](src/tasks/velocity/config/dog27/platform_blind/mdp/rewards.py) · [共享课程](src/tasks/velocity/config/dog27/gap_platform/mdp/platform_training.py) · [PT 演示 GUI](sim2sim/dog27/platform_blind/platform_blind_gui.py)
 
 ```bash
-python sim2sim/dog27/platform_blind_gui.py --checkpoint /path/to/model.pt --height-cm 70
+python sim2sim/dog27/platform_blind/platform_blind_gui.py --checkpoint /path/to/model.pt --height-cm 70
 ```
 
 GUI 用 W/S 前后、A/D 横移、Q/E 转向。高度滑条覆盖 10–100 cm，切换高度会回到台前。
@@ -765,7 +788,7 @@ GUI 用 W/S 前后、A/D 横移、Q/E 转向。高度滑条覆盖 10–100 cm，
 | `standing_spin` / `standing_drift` / `standing_target_rate` | −0.40 / −0.35 / −0.25 | 约束站起来后的旋转、平移和腿目标变化 |
 | `effort` / `action_rate` / `joint_limits` / `body_spin` | −0.60 / −0.06 / −2 / −0.04 | 约束出力、动作变化、关节超限和机身旋转 |
 
-每回合 8 s，超时或越出训练区域终止。用 `recovered` 和起立后的漂移、角速度对比不同倒姿下的效果。GUI 可切地形、调倾倒角、方向和朝向。[任务配置](src/tasks/velocity/config/dog27/recovery/recovery_env_cfg.py) · [验证脚本](sim2sim/dog27/recovery_sim2sim.py)
+每回合 8 s，超时或越出训练区域终止。用 `recovered` 和起立后的漂移、角速度对比不同倒姿下的效果。GUI 可切地形、调倾倒角、方向和朝向。[任务配置](src/tasks/velocity/config/dog27/recovery/recovery_env_cfg.py) · [验证脚本](sim2sim/dog27/recovery/recovery_sim2sim.py)
 
 <a id="biped"></a>
 
@@ -799,10 +822,10 @@ GUI 用 W/S 前后、A/D 横移、Q/E 转向。高度滑条覆盖 10–100 cm，
 ### 第二阶段 · 轨迹优化与策略再训练
 
 - 以已有双轮站立策略为起点，记录持续前进的仿真轨迹。优化重点是前进时原有的速度断续和姿态抖动。
-- [轨迹优化脚本](scripts/dog_27/optimize_biped_trajectory.py) 在仿真中搜索受限的后轮驱动和差速残差，用多次回放对比原轨迹和候选。验收检查速度追踪误差、速度变化 RMS、姿态角速度 RMS、低速占比及轨迹有效性，并将轨迹和指标一起保存为 NPZ。
+- [轨迹优化脚本](scripts/dog_27/trajectory/optimize_biped_trajectory.py) 在仿真中搜索受限的后轮驱动和差速残差，用多次回放对比原轨迹和候选。验收检查速度追踪误差、速度变化 RMS、姿态角速度 RMS、低速占比及轨迹有效性，并将轨迹和指标一起保存为 NPZ。
 - 优化轨迹用于第二阶段策略再训练。仓库中可见 `model_2800_upright_forward_steady.pt` 和 `model_2800_forward_trajectory_bc.pt`，评估时记录具体文件。轨迹脚本的输出是数据，GUI 加载 PT 策略并由该策略接管运动和零指令控制。
 
-[训练配置](src/tasks/velocity/config/dog27/biped/biped_env_cfg.py) · [PT 演示 GUI](sim2sim/dog27/biped_gui.py)。按 B 切换四轮与双轮状态，W/S 前后、Q/E 转向，四轮时可用 A/D 横移。
+[训练配置](src/tasks/velocity/config/dog27/biped/biped_env_cfg.py) · [PT 演示 GUI](sim2sim/dog27/biped/biped_gui.py)。按 B 切换四轮与双轮状态，W/S 前后、Q/E 转向，四轮时可用 A/D 横移。
 
 <a id="greeting"></a>
 
@@ -833,10 +856,10 @@ GUI 用 W/S 前后、A/D 横移、Q/E 转向。高度滑条覆盖 10–100 cm，
 python -m scripts.train Dog27-Greeting --env.scene.num-envs 4096
 ```
 
-权重保存到 `logs/rsl_rl/dog27_greeting/`。指定本次训练的 PT 打开 [网页演示](sim2sim/dog27/greeting_gui.py)，点击「打一次招呼」或按 **H** 触发。
+权重保存到 `logs/rsl_rl/dog27_greeting/`。指定本次训练的 PT 打开 [网页演示](sim2sim/dog27/greeting/greeting_gui.py)，点击「打一次招呼」或按 **H** 触发。
 
 ```bash
-python sim2sim/dog27/greeting_gui.py --checkpoint /path/to/model.pt
+python sim2sim/dog27/greeting/greeting_gui.py --checkpoint /path/to/model.pt
 ```
 
 <a id="side-roll"></a>
@@ -866,10 +889,100 @@ python sim2sim/dog27/greeting_gui.py --checkpoint /path/to/model.pt
 
 ```bash
 python -m scripts.train Dog27-SideRoll --env.scene.num-envs 4096
-python sim2sim/dog27/side_roll_gui.py --checkpoint logs/dog_27/side_roll/model_3000.pt
+python sim2sim/dog27/side_roll/side_roll_gui.py --checkpoint logs/dog_27/side_roll/model_3000.pt
 ```
 
-打开网页后按 **H** 或点击「侧滚一次」。[PT 演示脚本](sim2sim/dog27/side_roll_gui.py)
+打开网页后按 **H** 或点击「侧滚一次」。[PT 演示脚本](sim2sim/dog27/side_roll/side_roll_gui.py)
+
+<a id="side-flip"></a>
+
+## 侧空翻 · Dog27-SideFlip
+
+[任务注册](src/tasks/velocity/config/dog27/side_flip/__init__.py) · [命令、奖励与各阶段配置](src/tasks/velocity/config/dog27/side_flip/side_flip_env_cfg.py) · [演示](sim2sim/dog27/side_flip/side_flip_gui.py) · [稳定性评估](scripts/dog_27/evaluation/eval_side_flip_stability.py)
+
+侧空翻绕机身前向轴旋转。与上一节的地面侧滚不同，策略要先蹬地离开地面，再以轮子首次触地并站稳。代码沿用 `side_roll` 作为单次动作的命令键。后空翻也复用这套接口，旋转方向改为绕机身负 Y 轴。
+
+### 两类空翻共用的观测与动作
+
+| 输入 | 组成 |
+| --- | --- |
+| Actor，255 维 | 每帧角速度 3、投影重力 3、腿关节位置 12、腿关节速度 12、轮速 4、上次动作 12、动作命令 5。每项各存 5 帧，共 51×5。 |
+| 动作命令，5 维 | 动作是否激活、归一化经过时间、是否腾空、是否进入落地阶段、累计转角除以一周。最后一项在待机时清零。 |
+| Critic，80 维 | 使用当前帧，额外获得机身线速度、轮子离地时间、接触状态和接触力，以及 6 维飞行状态。 |
+| 飞行状态，6 维 | 机身离地高度、全身质心高度、质心三轴线速度、当前腾空时间。 |
+
+策略每 20 ms 输出 12 个腿关节位置残差，动作缩放为 1.20，轮速目标固定为零。髋和小腿的力矩上限与饱和力矩均为 33 N·m。部署时需要同步维护动作阶段和累计角度，仅提供一个触发按键无法构成完整观测。
+
+### 首次触地与站稳判定
+
+1. 正常起跳要求腾空至少 0.16 s。带预置转角的辅助起始样本使用 0.02 s 下限，统计起跳能力时应单独看正常起跳。
+2. 首次触地时须有轮子支撑、机身和腿未触地、累计转角距一周小于 0.65 rad，且机身系投影重力的 z 分量小于 −0.80。通过后进入落地阶段。
+3. 四轮同时支撑且无机身或腿触地，重力 z 分量小于 −0.94，站高误差小于 8 cm，腿关节相对默认角的均方根误差小于 0.16 rad。线速度模长低于 0.30 m/s、角速度模长低于 0.75 rad/s、轮速均方根低于 2 rad/s，连续满足 0.20 s 才记一次站稳成功。
+
+### 五个训练阶段
+
+| 任务 ID | 训练目标与主要变化 |
+| --- | --- |
+| `Dog27-SideFlip` | 从零训练。辅助重置概率在 36,000 步内从 25% 降至 15%，让策略先有机会练到后半圈和落地。 |
+| `Dog27-SideFlip-Stable` | 关闭辅助重置，从开始就要求完整翻转。加入航向约束，触地质量权重 4，成功权重 12。 |
+| `Dog27-SideFlip-EarlyHeading` | 对翻转早期的偏航增加 −12 权重，减少落地前已经积累的方向偏差。 |
+| `Dog27-SideFlip-Aligned` | 早期偏航权重改为 −16，保向成功奖励权重 5。 |
+| `Dog27-SideFlip-DefaultIdle` | 保留前一阶段的翻转奖励。训练回合延至 27 s，纯待机回合占 6%。待机姿态、运动、动作突变、目标偏离默认角的权重依次为 −95、−2、−3、−3。 |
+
+### 训练、回放与评估
+
+第一阶段从零开始。后续每个阶段使用上表前一阶段的检查点初始化。以下示例展示首尾两步，最后一步的 200 轮是显式指定的微调长度。
+
+```bash
+PYTHONPATH=. python scripts/train.py Dog27-SideFlip --env.scene.num-envs 4096
+PYTHONPATH=. python scripts/train.py Dog27-SideFlip-DefaultIdle --env.scene.num-envs 4096 \
+  --init-checkpoint /path/to/aligned/model_999.pt --agent.max-iterations 200
+python sim2sim/dog27/side_flip/side_flip_gui.py
+python scripts/dog_27/evaluation/eval_side_flip_stability.py logs/dog_27/side_flip/model_199.pt --idle-seconds 25
+```
+
+演示默认加载 `logs/dog_27/side_flip/model_199.pt`，按 H 触发。评估时分别记录待机峰值速度、动作最大跳变、起跳数、站稳数、触地和最终的水平位移与航向误差。站稳成功允许一定转向，判断是否接近原地翻需要同时查看位移和航向。
+
+<a id="backflip"></a>
+
+## 后空翻 · Dog27-Backflip-Arc
+
+[任务注册](src/tasks/velocity/config/dog27/backflip/__init__.py) · [起跳与收腿](src/tasks/velocity/config/dog27/backflip/backflip_arc_env_cfg.py) · [自碰撞课程](src/tasks/velocity/config/dog27/backflip/backflip_clean_env_cfg.py) · [待机分支](src/tasks/velocity/config/dog27/backflip/backflip_arc_idle_env_cfg.py) · [演示](sim2sim/dog27/backflip/backflip_ppo_demo.py)
+
+### 第一阶段 · 从站立学会完整后翻
+
+沿用[空翻观测和落地判定](#side-flip)。Arc 关闭辅助腾空重置，从站立起跳。训练同时关注离地时能获得多少旋转、空中如何收腿避免自碰撞，以及首次触地后能否站稳。
+
+| 额外奖励 | 权重 | 生效条件与目标 |
+| --- | ---: | --- |
+| `pitch_push` | 5 | 蹬地且轮子仍有支撑时，同时奖励质心向上速度、后翻角动量和合适的抬头角。 |
+| `takeoff_arc` | 5 | 离地瞬间，根据质心高度、竖直速度、俯仰角动量和转动惯量估计可转角度，并考虑抬头角和角速度。 |
+| `arc_pose` | 5 | 腾空、尚未触地且无自碰撞时，按正向旋转进度奖励对收腿参考姿态的跟踪。 |
+
+离地估算把质心回到 0.30 m 作为弹道终点，最多估计 0.65 s，前 0.16 s 用离地惯量，余下时间用收腿惯量。它用于引导起跳，真实首次触地还取决于各腿的位置。可对照 `launch_turn_proxy_rad`、`launch_pitch_deg` 和实际落地转角定位问题。
+
+收腿参考由 [Dog27 本体姿态搜索](scripts/dog_27/trajectory/search_backflip_tuck.py) 得到。转过 0～100° 时从起始姿态经中间姿态收紧，100～240° 保持收腿，240～315° 反向展开。参考只参与奖励，关节目标始终由策略输出。
+
+### 自碰撞课程和验收
+
+接触检测覆盖每个物理子步，检查接触标记、负距离和接触力历史。普通站稳成功之外，`clean_success` 还要求本次动作没有检测到自碰撞，且首次落地转角在 345～375°。检查小腿是否互撞时，应同时看 `attempt_self_hit` 和 `clean_success`。
+
+每次统计至少 64 次尝试后，站稳率达到 60% 时约束强度增加 0.025，低于 35% 时降低 0.05，其余保持不变，范围为 0～1。训练早期允许有自碰撞的落地获得部分回报，后期逐渐提高无碰撞完成的相对收益。
+
+### 第二阶段 · Dog27-Backflip-Arc-Idle
+
+从 Arc 检查点初始化，冻结翻转网络和观测归一化统计量。待机网络只读前 170 维本体历史，即 34×5，隐藏层为 128、64，输出 12 维并用 `0.24 × tanh` 限幅。最新命令的激活位超过 0.5 时使用翻转网络，否则使用待机网络。归档 PT 中的两个分支分别负责这两种行为。
+
+训练回合长 12 s，纯待机和长等待采样参数均为 0.30，最长等待 6 s。成功落地后继续采样，检查翻完能否重新站定。新增 `hold_cost` 和 `hold_quiet` 权重分别为 −1、+1，记录漂移、最大关节偏差、目标跳变和翻后安静程度。固定学习率 5×10⁻⁵，默认 600 轮，每 50 轮保存。
+
+```bash
+PYTHONPATH=. python scripts/train.py Dog27-Backflip-Arc --env.scene.num-envs 4096
+PYTHONPATH=. python scripts/train.py Dog27-Backflip-Arc-Idle --env.scene.num-envs 4096 \
+  --init-checkpoint /path/to/arc/model_4500.pt
+python sim2sim/dog27/backflip/backflip_ppo_demo.py
+```
+
+按 H 触发后空翻。演示默认加载 `logs/dog_27/backflip/model_450.pt`，也可通过 `--checkpoint` 指定单分支 Arc 或双分支 Arc-Idle。两类空翻跨阶段初始化都用 `--init-checkpoint`，同一阶段恢复训练用 `--agent.resume`，两者互斥。
 
 <a id="randomization"></a>
 
@@ -912,6 +1025,14 @@ python sim2sim/dog27/side_roll_gui.py --checkpoint logs/dog_27/side_roll/model_3
 | Dog27-High-Wall | 10001 | `logs/rsl_rl/dog27_high_wall/` |
 | Dog27-RC27-Stones-Teacher | 10001 | `logs/rsl_rl/dog27_rc_stones_teacher/` |
 | Dog27-RC27-Stones-Student | 10001 | `logs/rsl_rl/dog27_rc_stones_student/` |
+| Dog27-AME-Stones-Random | 10001 | `logs/rsl_rl/dog27_ame_stones_random/` |
+| Dog27-Backflip-Arc | 10001 | `logs/rsl_rl/dog27_backflip_arc/` |
+| Dog27-Backflip-Arc-Idle | 600 | `logs/rsl_rl/dog27_backflip_arc_idle/` |
+| Dog27-SideFlip | 10001 | `logs/rsl_rl/dog27_side_flip_33nm/` |
+| Dog27-SideFlip-Stable | 10001 | `logs/rsl_rl/dog27_side_flip_33nm_stable/` |
+| Dog27-SideFlip-EarlyHeading | 10001 | `logs/rsl_rl/dog27_side_flip_33nm_early_heading/` |
+| Dog27-SideFlip-Aligned | 10001 | `logs/rsl_rl/dog27_side_flip_33nm_aligned/` |
+| Dog27-SideFlip-DefaultIdle | 10001 | `logs/rsl_rl/dog27_side_flip_33nm_default_idle/` |
 
 从项目根目录启动，例如：
 

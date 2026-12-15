@@ -13,10 +13,10 @@ import time
 import numpy as np
 import yaml
 from runtime_control import ActionSpec, ParameterSpec
-from sim2sim.dog27 import player as shared
-from sim2sim.dog27.posture_sim2sim import PosturePlayer
-from sim2sim.dog27.jump_player import RunJumpPlayer, validate_metadata
-from sim2sim.dog27.stones_sim2sim import VisionPlayer, add_depth_camera
+from sim2sim.dog27.common import player as shared
+from sim2sim.dog27.posture.posture_sim2sim import PosturePlayer
+from sim2sim.dog27.jump.jump_player import RunJumpPlayer, validate_metadata
+from sim2sim.dog27.common.vision import VisionPlayer, add_depth_camera
 from src.assets.robots.dog27.stones_vision import CAMERA_HEIGHT, CAMERA_WIDTH, DEPTH_HISTORY_LAGS, VISION_CONTRACT
 from src.assets.robots.dog27.jump import CONTRACT, JumpSettings
 from src.assets.robots.dog27 import gap_platform_vision
@@ -363,7 +363,7 @@ def main():
     map_labels = {MAP: '27RC 障碍赛'}
     spawns = {MAP: tuple(args.spawn)}
     if not args.headless:
-        visual = output/VISUAL_MAP
+        visual = HERE.parent/'maps'/VISUAL_MAP
         metadata = json.loads((visual/'scene.json').read_text(encoding='utf-8'))
         qw, qx, qy, qz = metadata['spawn_quaternion']
         yaw = np.arctan2(2*(qw*qz + qx*qy), 1 - 2*(qy*qy + qz*qz))

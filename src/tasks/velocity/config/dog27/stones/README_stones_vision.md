@@ -46,7 +46,7 @@ PYTHONPATH=. python scripts/train.py Dog27-Stepping-Stones-Vision \
 这不是单输入盲模型，普通sim2sim和RC27选择器会提示使用专用脚本。
 
 ```bash
-python sim2sim/dog27/stones_sim2sim.py --onnx /path/to/vision_policy.onnx
+python sim2sim/dog27/stones/stones_sim2sim.py --onnx /path/to/vision_policy.onnx
 ```
 
 原生GUI：W/S调整前后指令，A/D侧移，Q/E转向，X归零，R重置，空格暂停。
@@ -75,7 +75,7 @@ Teacher 正式评估与 Student 使用 RC27 梅花桩原尺寸和位置（六桩
 PYTHONPATH=. python scripts/train.py Dog27-RC27-Stones-Teacher --env.scene.num-envs 4096
 DOG27_RC_STONES_TEACHER=/absolute/path/model_XXXX.pt \
   PYTHONPATH=. python scripts/train.py Dog27-RC27-Stones-Student --env.scene.num-envs 256
-python sim2sim/dog27/stones_sim2sim.py --onnx /path/to/student/policy.onnx --difficulty 1
+python sim2sim/dog27/stones/stones_sim2sim.py --onnx /path/to/student/policy.onnx --difficulty 1
 ```
 
 Teacher 权重必须来自该任务。Student 可用训练脚本的常规 resume 选项恢复自己的 checkpoint。

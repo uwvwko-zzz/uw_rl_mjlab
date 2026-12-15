@@ -7,3 +7,17 @@ src/assets/motions/g1/dance1_subject2.npz
 simulate/build
 artifacts
 logs/rsl_rl
+tests
+docs
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Dog27 local runtime files
+/sim2sim/dog27/generated/
+/sim2sim/dog27/rc_27/generated/
+/sim2sim/dog27/previews/
+
+# Local editor settings
+/.vscode/settings.json

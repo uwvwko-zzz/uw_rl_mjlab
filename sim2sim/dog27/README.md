@@ -1,18 +1,52 @@
-# Dog27 GUI sim2sim
+# Dog27 仿真演示
 
-平地站立／收腿低姿态切换使用独立训练任务 `Dog27-Flat-Posture`，训练和切换回放入口见
-[双姿态任务说明](../../src/tasks/velocity/config/dog27/posture/README_posture.md)。
-该任务生成 285 维输入的新策略，使用任务的 Viser 播放器切换姿态。
+[**打开 Dog27 在线演示**](https://uwvwko-zzz.github.io/learn/playground/)
+
+可在浏览器中用 W/S 前后移动、A/D 横移、Q/E 转向，按 R 重置。以下命令用于本地仿真。
+
+在仓库根目录激活项目 Python 环境。先用下面的命令验证全地形模型，再打开浏览器控制面板。
 
 ```bash
+bash sim2sim/dog27/play.sh --no-gui --headless --duration 5 --vx 0.5
 bash sim2sim/dog27/play.sh
 ```
 
-**默认使用恢复 YQZ 奖励和课程基线后训练的最终第 10000 轮策略（2026-11-01 02:38 保存）。hip 保留 Dog27 原限位，thigh/calf 使用 YQZ 限位；保留 Dog27 电机参数和随机化。该版本撤销了上一轮专项抬轮奖励，尚未通过独立的 20 cm 越障验收。旧 `dog27_rough_20261030` 策略构型不匹配，播放器会拒绝加载。使用 `--stand` 可仅查看站姿。**
+启动脚本默认使用当前环境的 `python`，可用 `DOG27_PYTHON` 指定解释器。默认浏览器端口为 8768。普通移动默认使用 `logs/dog_27/terrain/3800-policy.onnx`，模型输入为 265 维。请用与任务匹配的权重。
 
-默认浏览器地址 http://127.0.0.1:8768 ，加载
-`artifacts/dog27_yqz_baseline_dr_final_20261101/policy.onnx`。
-从任意目录均可通过 play.sh 的绝对路径启动。Ctrl+C 停止。
+## 演示入口
+
+下面的路径相对于本目录。运行 `python sim2sim/dog27/目录/脚本.py --help` 可查看参数。ONNX 入口使用 MuJoCo 和 ONNX Runtime，MJLab 的 PT 回放需要安装训练环境。默认模型位于 `logs/dog_27/`，两项 Teacher 单独提供权重。
+
+| 任务 | 入口 | 参数或操作 |
+| --- | --- | --- |
+| 全地形 | `locomotion/sim2sim.py` | `--policy` 切换 ONNX |
+| [RC27](rc_27/README.md) | `rc_27/sim2sim.py` | [模型与按键映射](rc_27/config/dog27.yaml) |
+| [姿态](posture/README.md) | `posture/posture_sim2sim.py` | 1 站立，2 趴下 |
+| [立定跳远](jump/README.md) | `jump/jump_sim2sim.py` | J 触发 |
+| 自恢复 | `recovery/recovery_sim2sim.py` | 加 `--gui` 打开面板，可用 `--onnx` |
+| 双足 | `biped/biped_gui.py` | 必填 `--checkpoint`，B 切换 |
+| 打招呼 | `greeting/greeting_gui.py` | H 触发 |
+| 后空翻 | `backflip/backflip_ppo_demo.py` | H 触发 |
+| 侧空翻 | `side_flip/side_flip_gui.py` | H 触发 |
+| 侧滚翻 | `side_roll/side_roll_gui.py` | H 触发 |
+| 盲爬高台 | `platform_blind/platform_blind_gui.py` | `--height-cm 70` |
+| 沟壑 Teacher | `gap_platform/gap_teacher_gui.py` | 自备 PT，`--checkpoint`、`--width-cm` |
+| 高台 Teacher | `gap_platform/platform_teacher_gui.py` | 自备 PT，`--checkpoint`、`--height-cm` |
+| 视觉联合 Student | `gap_platform/gap_platform_student_gui.py` | MJLab PT 回放 |
+| 视觉联合 Student | `gap_platform/gap_platform_sim2sim.py` | ONNX，`--terrain gap` 或 `--terrain platform` |
+| 视觉梅花桩 | `stones/stones_sim2sim.py` | `--difficulty` 取 0 到 1 |
+| RC 梅花桩 | `stones/rc_stones_student_sim2sim.py` | 四帧深度模型，限制前进速度 |
+| AME 梅花桩 | `ame/stones_ame_gui.py` | `--level 7`，默认 `logs/dog_27/ame/model_5000.pt`，缺少权重时用 `--checkpoint` |
+
+```bash
+python sim2sim/dog27/biped/biped_gui.py --checkpoint logs/dog_27/biped/model_2800_upright_forward_steady.pt
+python sim2sim/dog27/gap_platform/gap_platform_sim2sim.py --terrain platform --size-cm 70
+python sim2sim/dog27/backflip/backflip_ppo_demo.py
+```
+
+共享播放器、键盘控制、单次动作和深度相机在 `common/`。静态地图在 `maps/`，运行时生成的 XML 写入 `generated/` 或 `rc_27/generated/`。导出、评估和录像见[辅助工具](../../scripts/dog_27/README.md)。
+
+## 全地形控制
 
 W/S 前后、A/D 横移、Q/E 转向；面板支持地图切换、重置、推力和实时参数调整。
 默认完整加载 14 张地图：flat、rc26_track、race_track、stairs、cross_stairs、cross_slope、google_barkour、gap_jump、hurdles、suspended_steps、perlin_rough、dynamic_obstacles、all_terrain、rc27_obstacle。
@@ -26,30 +60,3 @@ bash sim2sim/dog27/play.sh --map all_terrain
 bash sim2sim/dog27/play.sh --map rc27_obstacle
 bash sim2sim/dog27/play.sh --policy /path/to/policy.onnx --gui-port 8769
 ```
-
-轻量设置：单机器人、MuJoCo CPU 物理、ONNX CPU 单线程推理；不导入 mjlab、Torch、Warp，
-不创建 CUDA 仿真环境。默认 960×720、30 FPS，图像渲染仍使用 OpenGL。
-默认显示完整地图菜单，包含 YQZ/TPOUT 的地图集合和 2027 障碍赛。
-脚本复用 `.venv-tpout` 的依赖，可用 `DOG27_PYTHON` 指定其他兼容解释器。
-
-```bash
-# 无窗口短程回放（默认 GUI 必须显式关闭）
-bash sim2sim/dog27/play.sh --no-gui --headless --duration 5 --vx 0.5
-# 更低渲染帧率
-bash sim2sim/dog27/play.sh --gui-fps 10
-```
-
-## 模型接口
-
-直接读取项目中的 Dog27 URDF（含最新分段碰撞体），保留质量、惯量、关节轴和限位。
-16 个 motor actuator 在 CPU 逐物理步计算 PD 和与 mjlab `dc_motor_clip` 相同的线性扭矩-转速饱和。
-thigh：60 Nm、200 rpm；hip/calf/wheel：17 Nm、410 rpm。腿 PD=80/2，轮速度增益=2，armature=0.01。
-轮速度目标限幅 ±42.9351 rad/s；左右轮动作符号与训练一致。
-
-Actor 单帧 55 维、逐项堆叠 5 帧得到 275 维，归一化包含在 ONNX 中。
-观测关节顺序 FR/FL/RR/RL；动作自然 URDF 顺序 FL/FR/RL/RR。策略 50 Hz，物理 200 Hz。
-相位周期 0.6 秒。GUI 指令来自面板和键盘，初始为零；无 GUI 模式采用 --vx/--vy/--yaw。
-
-已进行本机短程 sim2sim 回放：0.5 m/s 指令下 2 秒前进约 1 m，GUI 启动正常。
-当前模型零指令仍有缓慢前移，不能把回放启动成功理解为已完成运动质量验收。
-地图是 GUI 预置地图，不是训练地形的逐点复现。

@@ -23,5 +23,5 @@ PYTHONPATH=. python scripts/train.py Dog27-High-Wall \
   --env.scene.num-envs 8192 --agent.resume False
 ```
 
-导出的265维ONNX可直接用于 `sim2sim/dog27/sim2sim.py` 和 RC27 GUI。
+导出的265维ONNX可直接用于 `sim2sim/dog27/locomotion/sim2sim.py` 和 RC27 GUI。
 训练/评估日志含地形等级分布、每道墙通过率、两道墙课程成功比例。
